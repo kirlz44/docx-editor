@@ -42,7 +42,7 @@ const INCH_LANGUAGES_WITHOUT_REGION = new Set(['en', 'my']);
 export function defaultMeasurementUnit(locale?: string): MeasurementUnit {
   const tags = (locale ?? '').trim().toLowerCase().split(/[-_]/);
   const language = tags[0] ?? '';
-  if (language === '') return 'inch';
+  if (language === '') return 'cm';
   // The region is the first two-letter or three-digit subtag after the language. A script
   // subtag (`zh-Hant-TW`) has four letters and is skipped.
   const region = tags.slice(1).find((tag) => /^(?:[a-z]{2}|\d{3})$/.test(tag));

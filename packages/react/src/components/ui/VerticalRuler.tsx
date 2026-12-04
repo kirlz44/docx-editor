@@ -47,8 +47,8 @@ type MarkerType = 'topMargin' | 'bottomMargin';
 // CONSTANTS
 // ============================================================================
 
-const DEFAULT_PAGE_HEIGHT_TWIPS = 15840; // 11 inches
-const DEFAULT_MARGIN_TWIPS = 1440; // 1 inch
+const DEFAULT_PAGE_HEIGHT_TWIPS = 16838; // 29,7 см (A4)
+const DEFAULT_MARGIN_TWIPS = 1440; // ~2,54 см
 const TWIPS_PER_INCH = 1440;
 const TWIPS_PER_CM = 567;
 
@@ -73,7 +73,7 @@ export function VerticalRuler({
   onTopMarginChange,
   onBottomMarginChange,
   onMarginDragEnd,
-  unit = 'inch',
+  unit = 'cm',
   className = '',
   style,
 }: VerticalRulerProps): React.ReactElement {

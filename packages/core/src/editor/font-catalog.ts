@@ -21,6 +21,23 @@ import { configuredDefaultFontFamily, type FontCatalogConfiguration } from './fo
 
 export { configuredDefaultFontFamily, type FontCatalogConfiguration };
 
+const PRIORITY_FONT_ORDER: readonly string[] = Object.freeze([
+  'Times New Roman',
+  'Arial',
+  'Calibri',
+  'PT Sans',
+  'PT Serif',
+  'Liberation Serif',
+  'Liberation Sans',
+  'Verdana',
+  'Georgia',
+  'Courier New',
+]);
+
+const PRIORITY_FONT_RANK: ReadonlyMap<string, number> = new Map(
+  PRIORITY_FONT_ORDER.map((name, index) => [name.toLowerCase(), index])
+);
+
 const STANDARD_FONT_FAMILIES: readonly string[] = Object.freeze([
   'Arial',
   'Calibri',
@@ -30,7 +47,11 @@ const STANDARD_FONT_FAMILIES: readonly string[] = Object.freeze([
   'Garamond',
   'Georgia',
   'Helvetica',
+  'Liberation Sans',
+  'Liberation Serif',
   'Open Sans',
+  'PT Sans',
+  'PT Serif',
   'Roboto',
   'Times New Roman',
   'Verdana',
@@ -85,6 +106,13 @@ export function availableFontFamilies(
   for (const family of documentFonts) add(family);
 
   const fonts = [...byFold.values()];
-  fonts.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  fonts.sort((a, b) => {
+    const rankA = PRIORITY_FONT_RANK.get(a.toLowerCase());
+    const rankB = PRIORITY_FONT_RANK.get(b.toLowerCase());
+    if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
+    if (rankA !== undefined) return -1;
+    if (rankB !== undefined) return 1;
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
   return fonts;
 }

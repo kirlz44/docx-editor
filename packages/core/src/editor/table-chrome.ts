@@ -10,7 +10,7 @@ import type {
   TableContext,
   TableInteractionLabelKey,
 } from '@docx-editor.dev/core/contracts/editor';
-import { createT, en } from '@docx-editor.dev/i18n';
+import { createT, ruMerged } from '@docx-editor.dev/i18n';
 import type { ChromeSlotId } from './chrome-controls.ts';
 import { GENERATED_ICON_PATHS } from './generated-icon-paths.ts';
 
@@ -64,7 +64,7 @@ export type { TableInteractionLabelKey };
  * `useTranslation` result instead so the control follows the app's locale.
  */
 export function defaultTableLabel(key: TableInteractionLabelKey): string {
-  return createT(en)(key);
+  return createT(ruMerged, 'ru')(key);
 }
 
 /** Whether a chrome slot is one of the table-only ones. Narrows the type. */

@@ -13,7 +13,7 @@
 // the page, changes nothing. Any other paint queries the spans of the marked paragraphs only,
 // applies the attributes again, and removes them from spans no mark covers now.
 
-import { createT, en } from '@docx-editor.dev/i18n';
+import { createT, ruMerged } from '@docx-editor.dev/i18n';
 import type { HighlightKind } from '../contracts/editor-highlights.ts';
 import { createEditorAnnouncer } from './editor-announcer.ts';
 import { hostTimers } from './host-realm.ts';
@@ -42,7 +42,7 @@ export const PROOFING_HIGHLIGHT_NAMES: Readonly<Record<HighlightKind, string>> =
 export const ISSUE_ANNOUNCE_DELAY_MS = 1500;
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
-const english = createT(en) as Translate;
+const fallbackRu = createT(ruMerged, 'ru') as Translate;
 
 /** The part of the CSS Custom Highlight API this module uses. */
 interface NativeHighlight {
@@ -206,7 +206,7 @@ export function createHighlightAccessibility(deps: {
 
   function announce(): void {
     announceTimer = undefined;
-    const translate = deps.translate?.() ?? english;
+    const translate = deps.translate?.() ?? fallbackRu;
     const parts: string[] = [];
     for (const kind of ['spelling', 'grammar'] as const) {
       const count = pending.get(kind);

@@ -96,7 +96,7 @@ type MarkerType = 'leftMargin' | 'rightMargin' | RulerIndentHandle;
 // CONSTANTS
 // ============================================================================
 
-const DEFAULT_PAGE_WIDTH_TWIPS = 12240;
+const DEFAULT_PAGE_WIDTH_TWIPS = 11906;
 const DEFAULT_MARGIN_TWIPS = 1440;
 
 /** The band carrying the grey margin zones, the ticks and the labels. */
@@ -144,7 +144,7 @@ export function HorizontalRuler({
   indentEditable = false,
   onIndentChange,
   onIndentDragEnd,
-  unit = 'inch',
+  unit = 'cm',
   className = '',
   style,
   tabMarks,

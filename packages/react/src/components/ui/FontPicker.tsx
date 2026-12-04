@@ -47,20 +47,31 @@ export interface FontPickerProps {
 // ============================================================================
 
 const DEFAULT_FONTS: FontOption[] = [
-  // Sans-serif
+  // Приоритетные кириллические шрифты для РФ
+  { name: 'Times New Roman', fontFamily: '"Times New Roman", Times, serif', category: 'serif' },
   { name: 'Arial', fontFamily: 'Arial, Helvetica, sans-serif', category: 'sans-serif' },
   { name: 'Calibri', fontFamily: '"Calibri", Arial, sans-serif', category: 'sans-serif' },
-  { name: 'Helvetica', fontFamily: 'Helvetica, Arial, sans-serif', category: 'sans-serif' },
+  { name: 'PT Sans', fontFamily: '"PT Sans", Arial, sans-serif', category: 'sans-serif' },
+  { name: 'PT Serif', fontFamily: '"PT Serif", Georgia, serif', category: 'serif' },
+  {
+    name: 'Liberation Serif',
+    fontFamily: '"Liberation Serif", "Times New Roman", serif',
+    category: 'serif',
+  },
+  {
+    name: 'Liberation Sans',
+    fontFamily: '"Liberation Sans", Arial, sans-serif',
+    category: 'sans-serif',
+  },
   { name: 'Verdana', fontFamily: 'Verdana, Geneva, sans-serif', category: 'sans-serif' },
+  { name: 'Georgia', fontFamily: 'Georgia, serif', category: 'serif' },
+  { name: 'Courier New', fontFamily: '"Courier New", Courier, monospace', category: 'monospace' },
+  // Остальные стандартные шрифты
+  { name: 'Helvetica', fontFamily: 'Helvetica, Arial, sans-serif', category: 'sans-serif' },
   { name: 'Open Sans', fontFamily: '"Open Sans", sans-serif', category: 'sans-serif' },
   { name: 'Roboto', fontFamily: 'Roboto, sans-serif', category: 'sans-serif' },
-  // Serif
-  { name: 'Times New Roman', fontFamily: '"Times New Roman", Times, serif', category: 'serif' },
-  { name: 'Georgia', fontFamily: 'Georgia, serif', category: 'serif' },
   { name: 'Cambria', fontFamily: 'Cambria, Georgia, serif', category: 'serif' },
   { name: 'Garamond', fontFamily: 'Garamond, serif', category: 'serif' },
-  // Monospace
-  { name: 'Courier New', fontFamily: '"Courier New", Courier, monospace', category: 'monospace' },
   { name: 'Consolas', fontFamily: 'Consolas, monospace', category: 'monospace' },
 ];
 
@@ -75,7 +86,7 @@ export function FontPicker({
   documentFonts,
   disabled = false,
   className,
-  placeholder = 'Arial',
+  placeholder = 'Times New Roman',
   width = 120,
   showPreview = true,
 }: FontPickerProps) {

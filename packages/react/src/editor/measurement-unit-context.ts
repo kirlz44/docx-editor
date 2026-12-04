@@ -23,7 +23,7 @@ export interface UseMeasurementUnitReturn {
   readonly locale: string | undefined;
 }
 
-const OUTSIDE_ROOT: UseMeasurementUnitReturn = Object.freeze({ unit: 'inch', locale: undefined });
+const OUTSIDE_ROOT: UseMeasurementUnitReturn = Object.freeze({ unit: 'cm', locale: undefined });
 
 /** Inches and the browser's number format outside a `Root`, as the chrome showed before. */
 export const MeasurementUnitContext = createContext<UseMeasurementUnitReturn>(OUTSIDE_ROOT);

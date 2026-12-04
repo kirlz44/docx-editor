@@ -137,3 +137,6 @@ packages/*/.test-dist-*/
 
 # Local PDF exporter rendering checks.
 .cache/pdf/
+
+# Standalone build package artifact
+.dist-pkg/

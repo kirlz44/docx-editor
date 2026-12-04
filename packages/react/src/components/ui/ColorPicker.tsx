@@ -727,7 +727,7 @@ export function ColorPicker({
                 }}
                 placeholder="FF0000"
                 maxLength={6}
-                aria-label="Custom hex color"
+                aria-label={t('colorPicker.customHexAriaLabel')}
               />
               <button
                 type="button"

@@ -197,14 +197,14 @@ const STYLES =
   `</w:style>` +
   `</w:styles>`;
 
-// US Letter with one-inch margins — the geometry of the standard blank template.
+// A4 (210 × 297 мм = 11906 × 16838 twips) с полями по стандарту шаблона.
 const DOCUMENT =
   `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
   `<w:document xmlns:w="${W}">` +
   `<w:body>` +
   `<w:p/>` +
   `<w:sectPr>` +
-  `<w:pgSz w:w="12240" w:h="15840"/>` +
+  `<w:pgSz w:w="11906" w:h="16838"/>` +
   `<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>` +
   `</w:sectPr>` +
   `</w:body>` +

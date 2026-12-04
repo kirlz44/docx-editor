@@ -320,6 +320,7 @@ export function DocxEditorRoot(props: DocxEditorRootProps) {
   } = props;
   const chromeDark = useResolvedDark(colorMode);
   const { t: catalogT, lang: catalogLang } = useTranslation();
+  const effectiveLocale = locale ?? (catalogLang === 'ru' ? 'ru-RU' : undefined);
   const defaultTranslate = useCallback(
     (key: string, params?: Record<string, string | number>) =>
       catalogT(key as TranslationKey, params),
@@ -381,7 +382,9 @@ export function DocxEditorRoot(props: DocxEditorRootProps) {
       ...(p.fonts ? { fonts: p.fonts } : {}),
       ...(p.fontShaping ? { fontShaping: p.fontShaping } : {}),
       ...(p.author !== undefined ? { author: p.author } : {}),
-      ...(p.locale !== undefined ? { locale: p.locale } : {}),
+      ...((p.locale ?? (catalogLang === 'ru' ? 'ru-RU' : undefined)) !== undefined
+        ? { locale: p.locale ?? (catalogLang === 'ru' ? 'ru-RU' : undefined) }
+        : {}),
       translate,
       ...(p.revisionMarkup !== undefined ? { revisionMarkup: p.revisionMarkup } : {}),
       ...(p.reviewDisplayMode !== undefined ? { reviewDisplayMode: p.reviewDisplayMode } : {}),
@@ -532,8 +535,8 @@ export function DocxEditorRoot(props: DocxEditorRootProps) {
 
   useEffect(() => {
     if (!editor) return;
-    editor.setLocale(locale);
-  }, [editor, locale]);
+    editor.setLocale(effectiveLocale);
+  }, [editor, effectiveLocale]);
 
   // Read once at creation; a later change is ignored and reported in development.
   useEffect(() => {

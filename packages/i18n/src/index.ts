@@ -44,7 +44,7 @@ import itJson from '../it.json';
 import jaJson from '../ja.json';
 import plJson from '../pl.json';
 import ptBRJson from '../pt-BR.json';
-import ruJson from '../ru.json';
+import { ruLocaleData } from './locales/ru/index';
 import trJson from '../tr.json';
 import zhCNJson from '../zh-CN.json';
 
@@ -104,8 +104,8 @@ export const pl: PartialLocaleStrings = plJson;
 /** Portuguese (Brazil) (`pt-BR`). Community-maintained; null leaves fall back to English. @public */
 export const ptBR: PartialLocaleStrings = ptBRJson;
 
-/** Russian (`ru`). Community-maintained; null leaves fall back to English. @public */
-export const ru: PartialLocaleStrings = ruJson;
+/** Russian (`ru`) — полный русский словарь интерфейса (стандарт РФ). @public */
+export const ru: PartialLocaleStrings = ruLocaleData;
 
 /** Turkish (`tr`). Community-maintained; null leaves fall back to English. @public */
 export const tr: PartialLocaleStrings = trJson;
@@ -236,6 +236,14 @@ export function deepMerge(base: AnyRecord, override: AnyRecord | undefined): Any
   return result;
 }
 
+/**
+ * Полный объединённый русский словарь (базовый английский + все переводы `ru`).
+ * Используется в качестве словаря по умолчанию для редактора и fallback-строк ядра.
+ *
+ * @public
+ */
+export const ruMerged: LocaleStrings = deepMerge(en as AnyRecord, ru as AnyRecord) as LocaleStrings;
+
 function lookupKey(obj: AnyRecord, path: string): string | undefined {
   let current: unknown = obj;
   for (const part of path.split('.')) {
@@ -330,7 +338,7 @@ export { isApplePlatform, platformShortcut } from './platform-shortcuts';
  *
  * @public
  */
-export function createT(strings: LocaleStrings, lang = 'en'): TFunction {
+export function createT(strings: LocaleStrings, lang = 'ru'): TFunction {
   return (key, vars) => {
     const value = lookupKey(strings as AnyRecord, key);
     return formatMessage(value ?? key, vars, lang);

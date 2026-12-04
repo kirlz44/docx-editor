@@ -1,10 +1,16 @@
 import { createContext, useContext, useMemo } from 'react';
-import { catalogDirection, chromeDirection, createT, deepMerge, en } from '@docx-editor.dev/i18n';
+import {
+  catalogDirection,
+  chromeDirection,
+  createT,
+  deepMerge,
+  ruMerged,
+} from '@docx-editor.dev/i18n';
 import type { LocaleStrings, TFunction, Translations } from '@docx-editor.dev/i18n';
 import type { DocxEditorChildren } from '../docx-editor-children';
 
-const LocaleContext = createContext<LocaleStrings>(en);
-const LangContext = createContext<string>('en');
+const LocaleContext = createContext<LocaleStrings>(ruMerged);
+const LangContext = createContext<string>('ru');
 const DirContext = createContext<'ltr' | 'rtl'>('ltr');
 /** The direction a provider DECIDED for the chrome; `undefined` keeps the host page's. */
 const ChromeDirContext = createContext<'ltr' | 'rtl' | undefined>(undefined);

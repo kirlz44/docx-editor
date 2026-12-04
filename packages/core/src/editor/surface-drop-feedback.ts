@@ -1,4 +1,4 @@
-import { en } from '@docx-editor.dev/i18n';
+import { ruMerged } from '@docx-editor.dev/i18n';
 import { hostWindowOf } from './host-realm.ts';
 
 export type DropRejectionReason = 'readOnly' | 'noTarget' | 'unsupported';
@@ -31,7 +31,7 @@ export function createDropFeedback(
       }
       const key = `drop.errors.${reason}`;
       const translated = translate?.(key);
-      const next = translated && translated !== key ? translated : en.drop.errors[reason];
+      const next = translated && translated !== key ? translated : ruMerged.drop.errors[reason];
       const changed = next !== message;
       if (changed) {
         badge.textContent = next;

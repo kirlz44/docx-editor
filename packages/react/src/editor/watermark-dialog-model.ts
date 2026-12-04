@@ -36,16 +36,14 @@ export interface WatermarkDialogFields {
 
 /** The text choices the dialog offers when the host passes no `presets`. @public */
 export const DEFAULT_WATERMARK_PRESETS: readonly string[] = [
-  'ASAP',
-  'CONFIDENTIAL',
-  'COPY',
-  'DO NOT COPY',
-  'DRAFT',
-  'ORIGINAL',
-  'PERSONAL',
-  'SAMPLE',
-  'TOP SECRET',
-  'URGENT',
+  'ЧЕРНОВИК',
+  'КОНФИДЕНЦИАЛЬНО',
+  'КОПИЯ',
+  'НЕ КОПИРОВАТЬ',
+  'ОБРАЗЕЦ',
+  'ОРИГИНАЛ',
+  'ДЛЯ СЛУЖЕБНОГО ПОЛЬЗОВАНИЯ',
+  'СРОЧНО',
 ];
 
 /** Picture scale choices. Null is Auto. */
@@ -79,7 +77,7 @@ export const DEFAULT_WATERMARK_FIELDS: Readonly<WatermarkDialogFields> = {
   imageName: null,
   scale: null,
   washout: true,
-  text: 'DRAFT',
+  text: 'ЧЕРНОВИК',
   fontFamily: 'Calibri',
   fontSizePt: null,
   bold: false,
@@ -237,8 +235,8 @@ export interface WatermarkPreviewPage {
 
 /** US Letter with one-inch margins, for an editor that reports no page setup. */
 const FALLBACK_PAGE_SETUP: PageSetup = {
-  pageWidthTwips: 12240,
-  pageHeightTwips: 15840,
+  pageWidthTwips: 11906,
+  pageHeightTwips: 16838,
   orientation: 'portrait',
   marginsTwips: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
 };

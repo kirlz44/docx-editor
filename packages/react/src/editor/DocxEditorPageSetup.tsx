@@ -31,8 +31,8 @@ import { MeasurementInput } from './MeasurementInput';
  * ±20 twips and ignores orientation, so a landscape A4 still reads as "A4".
  */
 const PAGE_SIZES = [
-  { labelKey: 'dialogs.pageSetup.pageSizeNames.letter' as const, width: 12240, height: 15840 },
   { labelKey: 'dialogs.pageSetup.pageSizeNames.a4' as const, width: 11906, height: 16838 },
+  { labelKey: 'dialogs.pageSetup.pageSizeNames.letter' as const, width: 12240, height: 15840 },
   { labelKey: 'dialogs.pageSetup.pageSizeNames.legal' as const, width: 12240, height: 20160 },
   { labelKey: 'dialogs.pageSetup.pageSizeNames.a3' as const, width: 16838, height: 23811 },
   { labelKey: 'dialogs.pageSetup.pageSizeNames.a5' as const, width: 8391, height: 11906 },
@@ -59,8 +59,8 @@ export interface DocxEditorPageSetupDialogProps extends DialogCustomizationProps
   onClose: () => void;
 }
 
-const DEFAULT_WIDTH = 12240;
-const DEFAULT_HEIGHT = 15840;
+const DEFAULT_WIDTH = 11906;
+const DEFAULT_HEIGHT = 16838;
 const DEFAULT_MARGIN = 1440;
 
 /**

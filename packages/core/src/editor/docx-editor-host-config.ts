@@ -46,7 +46,7 @@ function localeState(value: string | undefined): { locale: string; labels: TocLa
         const available = new Intl.Locale(name).maximize();
         return available.language === requested.language && available.script === requested.script;
       });
-  const code = (candidate || languageMatch || 'en') as LocaleCode;
+  const code = (candidate || languageMatch || 'ru') as LocaleCode;
   const t = createT(
     deepMerge(en, code === 'en' ? undefined : locales[code]) as LocaleStrings,
     code

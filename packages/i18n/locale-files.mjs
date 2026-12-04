@@ -4,7 +4,8 @@
 // the rule here means a future change to the BCP-47 pattern only has to land
 // in one file — the bundler and the validator can't silently diverge.
 
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * Matches BCP-47-shaped JSON filenames: `<lang>(-<region|script>)*.json`.
@@ -18,8 +19,13 @@ export const BCP47_FILENAME = /^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*\.json$/;
  * Codes are the filename stem (e.g. `pt-BR`, `zh-CN`) sorted lexically.
  */
 export function readLocaleCodes(i18nDir) {
-  return readdirSync(i18nDir)
-    .filter((f) => BCP47_FILENAME.test(f))
-    .map((f) => f.replace(/\.json$/, ''))
-    .sort();
+  const codes = new Set(
+    readdirSync(i18nDir)
+      .filter((f) => BCP47_FILENAME.test(f))
+      .map((f) => f.replace(/\.json$/, ''))
+  );
+  if (existsSync(join(i18nDir, 'src/locales/ru/index.ts'))) {
+    codes.add('ru');
+  }
+  return [...codes].sort();
 }

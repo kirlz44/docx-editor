@@ -3,7 +3,7 @@
 // selected chart as the snapshot reports it (`EditorSnapshot.chart`) for the chart controls
 // and the Chart pane. The edits themselves are DOM-free (`store/package/chart-edit/`).
 
-import { createT, en } from '@docx-editor.dev/i18n';
+import { createT, ruMerged } from '@docx-editor.dev/i18n';
 import type { EditorCommand, ExecResult } from '../contracts/editor.ts';
 import type {
   ChartDataRead,
@@ -135,7 +135,7 @@ export function chartFormatOf(
   return readChartFormatOf(chart.target);
 }
 
-const english = createT(en);
+const fallbackRu = createT(ruMerged, 'ru');
 
 function chartContentReason(reason: string | null): string | null {
   if (reason === 'locked') return 'this content is locked';
@@ -172,7 +172,7 @@ function translated(
   params: Record<string, string | number>
 ): string {
   const text = translate?.(key, params);
-  return text && text !== key ? text : english(key, params);
+  return text && text !== key ? text : fallbackRu(key, params);
 }
 
 /** The sample data of a new chart, with the names in the host's language. */

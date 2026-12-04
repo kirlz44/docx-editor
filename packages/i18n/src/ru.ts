@@ -18,17 +18,17 @@
  * @packageDocumentation
  * @public
  */
-import data from '../ru.json';
+import { ruLocaleData } from './locales/ru/index';
 import type { PartialLocaleStrings } from './index';
 
 /**
- * Russian (`ru`) locale strings. Community-maintained; null leaves fall back to English.
+ * Russian (`ru`) locale strings (терминология MS Word, стандарт РФ).
  *
  * Identical content to the named `ru` export from the package root;
  * this subpath just lets bundlers code-split it.
  *
  * @public
  */
-export const ru: PartialLocaleStrings = data;
+export const ru: PartialLocaleStrings = ruLocaleData;
 
 export default ru;

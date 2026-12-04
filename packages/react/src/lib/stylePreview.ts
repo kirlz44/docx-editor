@@ -128,7 +128,8 @@ type BuiltInStyleKey =
   | 'styles.noSpacing'
   | 'styles.quote'
   | 'styles.intenseQuote'
-  | 'styles.listParagraph';
+  | 'styles.listParagraph'
+  | 'styles.caption';
 
 /** The lowercased `w:name` of each built-in style the picker labels from the catalogue. */
 const BUILT_IN_STYLE_KEYS: ReadonlyMap<string, BuiltInStyleKey> = new Map([
@@ -139,6 +140,7 @@ const BUILT_IN_STYLE_KEYS: ReadonlyMap<string, BuiltInStyleKey> = new Map([
   ['quote', 'styles.quote'],
   ['intense quote', 'styles.intenseQuote'],
   ['list paragraph', 'styles.listParagraph'],
+  ['caption', 'styles.caption'],
 ]);
 
 /**

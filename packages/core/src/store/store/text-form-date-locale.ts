@@ -1,5 +1,5 @@
-/** Regional input conventions are separate from document formatting and UI catalogues. */
-const DEFAULT_LOCALE = 'en-US';
+/** Региональный формат дат по умолчанию — Россия. */
+const DEFAULT_LOCALE = 'ru-RU';
 const localeCache = new Map<string, string>();
 
 /** Invalid operation arguments are refused; well-formed unsupported tags use the default. */

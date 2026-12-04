@@ -46,9 +46,9 @@ export function geometryOnPage(geometry: PageGeometry, pageNumber: number): Page
   return onEven;
 }
 
-/** US Letter with one-inch margins, in points. */
+/** Формат A4 (210 × 297 мм) с полями 72 pt (~2,54 см), в пунктах. */
 export const DEFAULT_PAGE_GEOMETRY: PageGeometry = Object.freeze({
-  width: 612,
-  height: 792,
+  width: 595.3,
+  height: 841.9,
   margin: Object.freeze({ top: 72, right: 72, bottom: 72, left: 72 }),
 });

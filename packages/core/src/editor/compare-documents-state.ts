@@ -23,7 +23,7 @@ import { readDocumentProtection } from '../store/package/document-protection.ts'
 import { settingsPartOf } from '../store/package/note-properties.ts';
 import { commandProtectionRefusal } from './command-protection.ts';
 import { createEditorAnnouncer } from './editor-announcer.ts';
-import { createT, en } from '@docx-editor.dev/i18n';
+import { createT, ruMerged } from '@docx-editor.dev/i18n';
 import { hostTimers } from './host-realm.ts';
 import { PRO_REVIEW_REASON } from './opening-editing-mode.ts';
 import type { PaginatedSurface } from './paginated-surface-contract.ts';
@@ -62,7 +62,7 @@ const CLOSED_REASON = 'the dialog is closed';
 const BUSY_REASON = 'another compare of this dialog is running';
 const CHANGED_REASON = 'the document changed while the compare ran';
 const NOT_BYTES_REASON = 'revised must be a Uint8Array';
-const english = createT(en) as (key: string, params?: Record<string, string | number>) => string;
+const fallbackRu = createT(ruMerged, 'ru') as (key: string, params?: Record<string, string | number>) => string;
 /** Where progress stands while the result is applied: the layout of the result remains. */
 const APPLYING_FRACTION = 0.95;
 
@@ -153,7 +153,7 @@ export function createCompareDocumentsState(host: CompareDocumentsStateHost) {
 
   /** Say what a compare recorded, once the dialog that ran it has closed. */
   const announceRecorded = (revisionCount: number): void => {
-    const translate = host.translate() ?? english;
+    const translate = host.translate() ?? fallbackRu;
     announcer.announce(
       revisionCount > 0
         ? translate('compareDocuments.recorded', { count: revisionCount })

@@ -1,15 +1,15 @@
-import { createT, en, type TranslationKey } from '@docx-editor.dev/i18n';
+import { createT, ruMerged, type TranslationKey } from '@docx-editor.dev/i18n';
 
-const english = createT(en);
+const fallbackRu = createT(ruMerged, 'ru');
 export function textFormTranslate(translate?: (key: TranslationKey) => string) {
   return (key: TranslationKey): string => {
     try {
       const value = translate?.(key);
       if (typeof value === 'string' && value && value !== key) return value;
     } catch {
-      // Missing custom translations retain the bundled English label.
+      // Отсутствующие пользовательские переводы используют встроенный русский словарь.
     }
-    return english(key);
+    return fallbackRu(key);
   };
 }
 

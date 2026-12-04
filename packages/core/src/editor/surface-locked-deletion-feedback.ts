@@ -11,7 +11,7 @@
 // in the snapshot never shows again. Typing refusals stay silent, as the clipboard refusal
 // display describes.
 
-import { en } from '@docx-editor.dev/i18n';
+import { ruMerged } from '@docx-editor.dev/i18n';
 import { createEditorAnnouncer } from './editor-announcer.ts';
 import type { PaginatedSurface } from './paginated-surface-contract.ts';
 import type { PaginatedSurfaceOptions } from './paginated-surface-options.ts';
@@ -51,7 +51,9 @@ export function createLockedDeletionFeedback(
       if (refusals.refusalSince(before) !== CONTENT_LOCKED_REASON) return;
       const translated = translate()?.(MESSAGE_KEY);
       announcer.announce(
-        translated && translated !== MESSAGE_KEY ? translated : en.disabledReason.contentLocked
+        translated && translated !== MESSAGE_KEY
+          ? translated
+          : ruMerged.disabledReason.contentLocked
       );
     },
     dispose: () => announcer.dispose(),

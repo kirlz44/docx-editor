@@ -1,4 +1,4 @@
-import { en } from '@docx-editor.dev/i18n';
+import { ruMerged } from '@docx-editor.dev/i18n';
 import type { PaginatedSurfaceOptions } from './paginated-surface-options.ts';
 
 /** The header and footer hover hints, as CSS custom properties the stylesheet reads. */
@@ -25,7 +25,7 @@ export function applySurfaceStrings(
 ): void {
   pages.setAttribute(
     'aria-label',
-    translate?.('editor.documentContent') ?? en.editor.documentContent
+    translate?.('editor.documentContent') ?? ruMerged.editor.documentContent
   );
   for (const [property, key] of HINTS) {
     const text = translate?.(key);

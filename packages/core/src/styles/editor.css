@@ -2049,7 +2049,7 @@ a.docx-hyperlink:focus-visible {
   position: relative;
 }
 .docx-section-break::after {
-  content: 'Section Break (' attr(data-section-break) ')';
+  content: 'Разрыв раздела (' attr(data-section-break) ')';
   display: block;
   text-align: center;
   font-size: 9px;
@@ -3424,7 +3424,7 @@ a.docx-hyperlink:focus-visible {
 }
 
 .docx-pages .docx-hf--placeholder:hover::after {
-  content: var(--docx-hf-add-header, 'Double-click to add header');
+  content: var(--docx-hf-add-header, 'Дважды щёлкните, чтобы добавить верхний колонтитул');
   font-family:
     system-ui,
     -apple-system,
@@ -3436,7 +3436,7 @@ a.docx-hyperlink:focus-visible {
 }
 
 .docx-pages .docx-hf--placeholder[data-docx-hf='footer']:hover::after {
-  content: var(--docx-hf-add-footer, 'Double-click to add footer');
+  content: var(--docx-hf-add-footer, 'Дважды щёлкните, чтобы добавить нижний колонтитул');
 }
 
 /* Hovering an EXISTING inactive band tints it and floats an edit invitation beside it —
@@ -3467,7 +3467,7 @@ a.docx-hyperlink:focus-visible {
 }
 
 .docx-pages .docx-hf-edit-hint::after {
-  content: var(--docx-hf-edit-header, 'Double-click to edit header');
+  content: var(--docx-hf-edit-header, 'Дважды щёлкните, чтобы изменить верхний колонтитул');
   font-family:
     system-ui,
     -apple-system,
@@ -3488,7 +3488,7 @@ a.docx-hyperlink:focus-visible {
 }
 
 .docx-pages .docx-hf-edit-hint[data-docx-hf-hint='footer']::after {
-  content: var(--docx-hf-edit-footer, 'Double-click to edit footer');
+  content: var(--docx-hf-edit-footer, 'Дважды щёлкните, чтобы изменить нижний колонтитул');
   margin-top: 0;
   margin-bottom: 4px;
 }

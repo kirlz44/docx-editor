@@ -292,7 +292,8 @@
     "noSpacing": "No Spacing",
     "quote": "Quote",
     "intenseQuote": "Intense Quote",
-    "listParagraph": "List Paragraph"
+    "listParagraph": "List Paragraph",
+    "caption": "Caption"
   },
   "font": {
     "selectAriaLabel": "Select font family",
@@ -321,6 +322,7 @@
   "colorPicker": {
     "highlightColors": "Highlight Colors",
     "customColor": "Custom Color",
+    "customHexAriaLabel": "Custom hex color",
     "noColor": "No Color",
     "automatic": "Automatic",
     "themeColors": "Theme Colors",
@@ -757,6 +759,8 @@
     "hideDetails": "Hide details"
   },
   "table": {
+    "selectSize": "Select size",
+    "sizeSelectorAriaLabel": "Table size selector",
     "insertRowAbove": "Insert row above",
     "insertRowBelow": "Insert row below",
     "insertColumnLeft": "Insert column left",
