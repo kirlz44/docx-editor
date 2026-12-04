@@ -1,6 +1,6 @@
 {
   "name": "@armsb/docx-editor",
-  "version": "2.43.0-ru.1",
+  "version": "2.43.0-ru.2",
   "description": "Локализованный (RU, A4, см) редактор DOCX для ARM-SB на базе eigenpal/docx-editor",
   "license": "Apache-2.0",
   "type": "module",
