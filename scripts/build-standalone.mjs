@@ -20,7 +20,7 @@ import { coreCssProblems } from './core-css-assertions.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, '.dist-pkg');
 const DIST_DIR = join(OUT_DIR, 'dist');
-const PKG_VERSION = '2.43.0-ru.1';
+const PKG_VERSION = '2.43.0-ru.2';
 const WASM_URL_EXPRESSION = 'new URL("harfbuzz.wasm",import.meta.url).href';
 
 /** Резолвер внутренних workspace-пакетов и шима `module` для браузерного ESM-бандла. */

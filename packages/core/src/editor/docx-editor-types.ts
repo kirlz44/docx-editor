@@ -682,4 +682,6 @@ export interface DocxEditorInstance extends Editor {
    * detached or destroyed.
    */
   detach(): void;
+  /** Пересчитывает масштаб при активном fit-режиме (после смены отступов навигации или боковых панелей). */
+  refitZoom?(): void;
 }

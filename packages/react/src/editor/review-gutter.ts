@@ -313,45 +313,60 @@ export function useReviewGutter(): ReviewGutter {
   const pageWidthTwips = pageSetup?.pageWidthTwips ?? lastPageWidthTwips.current;
 
   const mounted = claimsReviewGutter(rail);
+  const stableOpen = mounted ? reviewPaneOpen : false;
+  const stablePageWidthTwips = mounted ? pageWidthTwips : null;
+  const stableEntitledZoom = mounted ? entitledZoom : null;
+  const stableNavigationReservation = mounted ? navigationReservation : 0;
+  const stableScroll = mounted ? scroll : false;
+
   const compute = useCallback(
     (width: number | null): ReviewGutter => {
       if (!mounted) return NO_GUTTER;
       return reviewGutter({
-        open: reviewPaneOpen,
+        open: stableOpen,
         viewportWidth: width ?? 0,
         pageWidthPx:
-          pageWidthTwips === null || entitledZoom === null
+          stablePageWidthTwips === null || stableEntitledZoom === null
             ? 0
-            : twipsToPixels(pageWidthTwips) * entitledZoom,
-        inlineStartReservation: navigationReservation,
-        docked: entitledZoom === null,
-        scroll,
+            : twipsToPixels(stablePageWidthTwips) * stableEntitledZoom,
+        inlineStartReservation: stableNavigationReservation,
+        docked: stableEntitledZoom === null,
+        scroll: stableScroll,
       });
     },
-    [mounted, reviewPaneOpen, pageWidthTwips, entitledZoom, navigationReservation, scroll]
+    [
+      mounted,
+      stableOpen,
+      stablePageWidthTwips,
+      stableEntitledZoom,
+      stableNavigationReservation,
+      stableScroll,
+    ]
   );
 
-  // A changed input derives the gutter DURING render, not in an effect: the pane's own state
-  // and the padding it asks for then reach the DOM in one commit. Deriving it a render later
-  // painted one frame with the column open beside a page that had not moved yet.
-  const read = (): ReviewGutter => compute(viewport ? viewport.clientWidth : null);
-  const [state, setState] = useState(() => ({ compute, viewport, gutter: read() }));
-  let current = state;
-  if (state.compute !== compute || state.viewport !== viewport) {
-    current = { compute, viewport, gutter: read() };
-    setState(current);
-  }
+  // Вычисляем отступ синхронно при рендере без render-phase setState:
+  // вызов setState во время рендера сбивает workInProgressHook у соседних useSyncExternalStore в React 18.
+  const currentGutter = compute(viewport ? viewport.clientWidth : null);
+  const lastRenderedGutter = useRef(currentGutter);
+  lastRenderedGutter.current = currentGutter;
+
+  const [, bumpOnResizeFlip] = useState(0);
+
   useEffect(() => {
+    if (!mounted) return undefined;
     const Observer = viewport ? hostWindowOf(viewport).ResizeObserver : undefined;
     if (!viewport || typeof Observer === 'undefined') return undefined;
-    const sync = () =>
-      setState((previous) => {
-        const gutter = compute(viewport.clientWidth);
-        return gutter === previous.gutter ? previous : { compute, viewport, gutter };
-      });
+    const sync = () => {
+      const nextGutter = compute(viewport.clientWidth);
+      if (nextGutter !== lastRenderedGutter.current) {
+        bumpOnResizeFlip((count) => count + 1);
+      }
+    };
+    sync();
     const observer = new Observer(sync);
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [viewport, compute]);
-  return current.gutter;
+  }, [mounted, viewport, compute]);
+
+  return currentGutter;
 }

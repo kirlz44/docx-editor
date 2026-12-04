@@ -10,7 +10,7 @@ import type { DocxEditorChildren } from '../docx-editor-children';
 //   rematerialization and page-visibility work. Without it the engine falls back to
 //   document scrolling and virtualization degrades.
 
-import { useCallback, useContext, useRef } from 'react';
+import { useCallback, useContext, useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import type { EditorSnapshot } from '@docx-editor.dev/core/contracts/editor';
 import { ReviewRailContext, claimsReviewGutter, useDocxEditor } from './context';
@@ -74,6 +74,13 @@ export function DocxEditorViewport({ className, style, children }: DocxEditorVie
   const layout = useNavigationLayoutStore();
   const shift = useNavigationShift();
   const element = useRef<HTMLDivElement | null>(null);
+
+  // Гарантируем немедленный пересчёт fit-масштаба после изменения сдвига навигации или отступа рецензирования,
+  // не полагаясь на то, отследит ли ResizeObserver смену CSS padding / custom property.
+  useEffect(() => {
+    if (!editor || typeof editor.refitZoom !== 'function') return;
+    editor.refitZoom();
+  }, [editor, shift, reviewGutter.inlineStart, reviewGutter.inlineEnd]);
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
       element.current = node;

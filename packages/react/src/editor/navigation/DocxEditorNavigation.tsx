@@ -187,9 +187,9 @@ export function DocxEditorNavigation(props: DocxEditorNavigationProps): ReactEle
         <aside
           className="docx-nav__panel-shell"
           aria-label={value.t('navigation.ariaLabel')}
-          // Closed but mounted: `inert` removes it from tab order and hit testing without
-          // unmounting, so the query and scroll position survive a close/reopen.
-          inert={!pane.open}
+          // Закрытая панель остаётся смонтированной (запрос поиска и скролл сохраняются),
+          // а `inert=""` совместим с React 18 и React 19 без предупреждений о boolean-атрибуте.
+          {...(!pane.open ? ({ inert: '' } as Record<string, string>) : {})}
         >
           {children ?? (
             <>

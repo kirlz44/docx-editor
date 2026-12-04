@@ -254,6 +254,7 @@ export function zoomFacadeMembers(
   getZoomMode: () => ZoomMode;
   setZoomMode: (next: ZoomMode | 'auto') => ExecResult;
   getRenderScale: () => number;
+  refitZoom: () => void;
   getPageGeometry: () => Array<{
     index: number;
     box: { x: number; y: number; width: number; height: number };
@@ -269,6 +270,7 @@ export function zoomFacadeMembers(
     getZoomMode: () => zoomLane.mode(),
     setZoomMode: (next: ZoomMode | 'auto') => zoomLane.setZoomMode(next),
     getRenderScale: () => zoomLane.scale(),
+    refitZoom: () => zoomLane.refit(),
 
     /**
      * Page boxes from the LAYOUT, never from the DOM, in CONTENT PIXELS at 96dpi.
