@@ -1,0 +1,674 @@
+import { computed, defineComponent, h, type PropType, type VNode } from 'vue';
+import type { DocxEditorChildren } from '../../docx-editor-children';
+import type { EditorCommand } from '@docx-editor.dev/core/contracts/editor';
+import {
+  clipboardCommandRefusal,
+  hasEditorClipboardCopy,
+  readClipboardForPaste,
+  tableChromeIconPaths,
+} from '@docx-editor.dev/core/editor';
+import { useDocxEditor, useEditorContentElement } from '../context';
+import { useEditorCommand } from '../useEditorCommand';
+import { useEditorState } from '../useEditorState';
+import { MenuRow, menuRowSlot } from '../menu/parts';
+import { useDialogHost } from '../dialog-host';
+import { useMenuLabel } from '../menu/menu-context';
+import { useContextMenuContext } from './contextmenu-context';
+import {
+  COPY_PATHS,
+  CUT_PATHS,
+  DELETE_PATHS,
+  PASTE_PATHS,
+  SELECT_ALL_PATHS,
+  REFRESH_TOC_PATHS,
+  REFRESH_TOC_PAGE_NUMBERS_PATHS,
+} from './contextmenu-icons';
+import { chromeControlForSlot, chromeIcon } from '../toolbar/ToolbarButton';
+import { useImageInsertOptional } from '../images/ImageInsert';
+
+/**
+ * Run a row's command, and show the reason when the editor refuses a copy, cut, or paste, in
+ * the dialog a keyboard copy, cut, or paste shows. Call it in `setup`.
+ */
+function useRowExec(): (command: EditorCommand) => void {
+  const editorRef = useDocxEditor();
+  const imageInsert = useImageInsertOptional();
+  return (command) => {
+    const refusal = clipboardCommandRefusal(command, editorRef.value?.exec(command));
+    if (refusal) imageInsert?.showClipboardRefusal(refusal);
+  };
+}
+
+/** Props for a packaged context-menu row. @public */
+export interface ContextMenuCommandProps {
+  icon?: DocxEditorChildren;
+  labelKey?: string;
+  shortcutKey?: string;
+  className?: string;
+  hidden?: boolean;
+}
+
+function defineCommandRow(
+  rowId: string,
+  command: EditorCommand,
+  defaults: { labelKey: string; shortcutKey: string; paths: readonly string[] }
+) {
+  const Part = defineComponent({
+    name: `ContextMenu_${rowId.replace(/\./g, '_')}`,
+    props: {
+      icon: { type: null as unknown as PropType<VNode>, default: undefined },
+      labelKey: { type: String, default: undefined },
+      shortcutKey: { type: String, default: undefined },
+      className: { type: String, default: undefined },
+      hidden: { type: Boolean, default: undefined },
+    },
+    setup(props) {
+      const exec = useRowExec();
+      const { close } = useContextMenuContext();
+      const label = useMenuLabel();
+      const cmd = useEditorCommand(command as unknown as EditorCommand);
+      return () => {
+        if (props.hidden) return null;
+        return (
+          <MenuRow
+            {...menuRowSlot(rowId)}
+            icon={props.icon ?? chromeIcon(defaults.paths) ?? undefined}
+            shortcut={label(props.shortcutKey ?? defaults.shortcutKey)}
+            disabled={!cmd.isEnabled.value}
+            {...(cmd.disabledReason.value ? { title: cmd.disabledReason.value } : {})}
+            onSelect={() => {
+              exec(command);
+              close(true);
+            }}
+            {...(props.className ? { className: props.className } : {})}
+          >
+            {{ default: () => label(props.labelKey ?? defaults.labelKey) }}
+          </MenuRow>
+        );
+      };
+    },
+  });
+  return Object.assign(Part, { docxRow: rowId });
+}
+
+/** @public */
+export const ContextMenuCut = defineCommandRow(
+  'edit.cut',
+  { type: 'cut' },
+  { labelKey: 'contextMenu.cut', shortcutKey: 'contextMenu.cutShortcut', paths: CUT_PATHS }
+);
+
+/** @public */
+export const ContextMenuCopy = defineCommandRow(
+  'edit.copy',
+  { type: 'copy' },
+  { labelKey: 'contextMenu.copy', shortcutKey: 'contextMenu.copyShortcut', paths: COPY_PATHS }
+);
+
+/** @public */
+export const ContextMenuDelete = defineCommandRow(
+  'edit.delete',
+  { type: 'deleteText' },
+  { labelKey: 'contextMenu.delete', shortcutKey: 'contextMenu.deleteShortcut', paths: DELETE_PATHS }
+);
+
+/** @public */
+export const ContextMenuSelectAll = defineCommandRow(
+  'edit.selectAll',
+  { type: 'selectAll' },
+  {
+    labelKey: 'contextMenu.selectAll',
+    shortcutKey: 'contextMenu.selectAllShortcut',
+    paths: SELECT_ALL_PATHS,
+  }
+);
+
+/** @public */
+export const ContextMenuPaste = defineComponent({
+  name: 'ContextMenuPaste',
+  props: {
+    icon: { type: null as unknown as PropType<VNode>, default: undefined },
+    labelKey: { type: String, default: undefined },
+    shortcutKey: { type: String, default: undefined },
+    className: { type: String, default: undefined },
+    hidden: { type: Boolean, default: undefined },
+  },
+  setup(props) {
+    const exec = useRowExec();
+    const contentElement = useEditorContentElement();
+    const { close, clipboardRefusal, reportClipboardRefusal } = useContextMenuContext();
+    const label = useMenuLabel();
+    const cmd = useEditorCommand({ type: 'paste', text: ' ' });
+    return () => {
+      if (props.hidden) return null;
+      // A refused read leaves the row live while the editor's own copy can still paste.
+      const blocked =
+        clipboardRefusal !== null && !hasEditorClipboardCopy(contentElement.value ?? null);
+      const title = (blocked ? clipboardRefusal : null) ?? cmd.disabledReason.value;
+      return (
+        <MenuRow
+          {...menuRowSlot('edit.paste')}
+          icon={props.icon ?? chromeIcon(PASTE_PATHS) ?? undefined}
+          shortcut={label(props.shortcutKey ?? 'contextMenu.pasteShortcut')}
+          disabled={!cmd.isEnabled.value || blocked}
+          {...(title ? { title } : {})}
+          onSelect={() => {
+            // Close first: the read can wait on a browser permission prompt, and a menu
+            // left open over it looks stuck. The read still starts inside this click.
+            close(true);
+            void (async () => {
+              try {
+                const { text, html } = await readClipboardForPaste(contentElement.value);
+                if (text || html) {
+                  exec({ type: 'paste', text, ...(html ? { html } : {}) });
+                }
+              } catch (error) {
+                reportClipboardRefusal(
+                  error instanceof Error ? error.message : 'the clipboard is not readable'
+                );
+              }
+            })();
+          }}
+          {...(props.className ? { className: props.className } : {})}
+        >
+          {{ default: () => label(props.labelKey ?? 'contextMenu.paste') }}
+        </MenuRow>
+      );
+    };
+  },
+});
+
+ContextMenuPaste.docxRow = 'edit.paste' as const;
+
+/**
+ * Paste the clipboard's plain text as if typed, whatever richer flavours it holds — the
+ * Cmd+Shift+V twin as a menu row.
+ *
+ * @public
+ */
+export const ContextMenuPasteWithoutFormatting = defineComponent({
+  name: 'ContextMenuPasteWithoutFormatting',
+  props: {
+    icon: { type: null as unknown as PropType<VNode>, default: undefined },
+    labelKey: { type: String, default: undefined },
+    shortcutKey: { type: String, default: undefined },
+    className: { type: String, default: undefined },
+    hidden: { type: Boolean, default: undefined },
+  },
+  setup(props) {
+    const exec = useRowExec();
+    const contentElement = useEditorContentElement();
+    const { close, clipboardRefusal, reportClipboardRefusal } = useContextMenuContext();
+    const label = useMenuLabel();
+    const cmd = useEditorCommand({ type: 'pasteWithoutFormatting', text: ' ' });
+    return () => {
+      if (props.hidden) return null;
+      // A refused read leaves the row live while the editor's own copy can still paste.
+      const blocked =
+        clipboardRefusal !== null &&
+        !hasEditorClipboardCopy(contentElement.value ?? null, { plainText: true });
+      const title = (blocked ? clipboardRefusal : null) ?? cmd.disabledReason.value;
+      return (
+        <MenuRow
+          {...menuRowSlot('edit.pasteWithoutFormatting')}
+          icon={props.icon ?? chromeIcon(PASTE_PATHS) ?? undefined}
+          shortcut={label(props.shortcutKey ?? 'contextMenu.pasteWithoutFormattingShortcut')}
+          disabled={!cmd.isEnabled.value || blocked}
+          {...(title ? { title } : {})}
+          onSelect={() => {
+            // Close first: the read can wait on a browser permission prompt, and a menu
+            // left open over it looks stuck. The read still starts inside this click.
+            close(true);
+            void (async () => {
+              try {
+                const { text } = await readClipboardForPaste(contentElement.value, {
+                  plainText: true,
+                });
+                if (text) exec({ type: 'pasteWithoutFormatting', text });
+              } catch (error) {
+                reportClipboardRefusal(
+                  error instanceof Error ? error.message : 'the clipboard is not readable'
+                );
+              }
+            })();
+          }}
+          {...(props.className ? { className: props.className } : {})}
+        >
+          {{ default: () => label(props.labelKey ?? 'contextMenu.pasteWithoutFormatting') }}
+        </MenuRow>
+      );
+    };
+  },
+});
+
+ContextMenuPasteWithoutFormatting.docxRow = 'edit.pasteWithoutFormatting' as const;
+
+/**
+ * The chrome registry's paintbrush, so the rows and the toolbar button draw one glyph.
+ *
+ * Read from the registry rather than copied into `contextmenu-icons.ts`: unlike Cut and
+ * Paste, the painter IS a chrome slot (`format.painter`), and a second copy of its path
+ * data is a silent visual drift the day the registry's changes.
+ */
+const FORMAT_PAINTER_PATHS: readonly string[] = chromeControlForSlot('format.painter')?.paths ?? [];
+
+/**
+ * Copy the formatting at the selection — the Format Painter's read half.
+ *
+ * Stays available in a read-only document, like Copy: it writes nothing.
+ *
+ * @public
+ */
+export const ContextMenuCopyFormatting = defineCommandRow(
+  'format.copyFormatting',
+  { type: 'copyFormatting' },
+  {
+    labelKey: 'contextMenu.copyFormatting',
+    shortcutKey: 'contextMenu.copyFormattingShortcut',
+    paths: FORMAT_PAINTER_PATHS,
+  }
+);
+
+/**
+ * Apply the copied formatting to the selection.
+ *
+ * Disabled with the engine's own reason until something has been copied, so the row says
+ * why rather than looking live and doing nothing.
+ *
+ * @public
+ */
+export const ContextMenuPasteFormatting = defineCommandRow(
+  'format.pasteFormatting',
+  { type: 'pasteFormatting' },
+  {
+    labelKey: 'contextMenu.pasteFormatting',
+    shortcutKey: 'contextMenu.pasteFormattingShortcut',
+    paths: FORMAT_PAINTER_PATHS,
+  }
+);
+
+/** @public */
+export interface ContextMenuTableRowProps extends ContextMenuCommandProps {
+  destructive?: boolean;
+}
+
+function defineTableCommandRow(
+  rowId: string,
+  command: EditorCommand,
+  defaults: { labelKey: string; paths: readonly string[]; destructive?: boolean }
+) {
+  const Part = defineComponent({
+    name: `ContextMenuTable_${rowId.replace(/\./g, '_')}`,
+    props: {
+      icon: { type: null as unknown as PropType<VNode>, default: undefined },
+      labelKey: { type: String, default: undefined },
+      className: { type: String, default: undefined },
+      hidden: { type: Boolean, default: undefined },
+      destructive: { type: Boolean, default: undefined },
+    },
+    setup(props) {
+      const { close } = useContextMenuContext();
+      const label = useMenuLabel();
+      const tableVisible = useTableContextMenuVisible();
+      const cmd = useEditorCommand(command as unknown as EditorCommand);
+      return () => {
+        if (props.hidden || !tableVisible.value) return null;
+        const destructive = props.destructive ?? defaults.destructive;
+        return (
+          <MenuRow
+            {...menuRowSlot(rowId)}
+            icon={props.icon ?? chromeIcon(defaults.paths) ?? undefined}
+            disabled={!cmd.isEnabled.value}
+            {...(cmd.disabledReason.value ? { title: cmd.disabledReason.value } : {})}
+            class={`${destructive ? 'docx-table-chrome__destructive-row' : ''}${props.className ? ` ${props.className}` : ''}`}
+            onSelect={() => {
+              if (cmd.execute()) close(true);
+            }}
+          >
+            {{ default: () => label(props.labelKey ?? defaults.labelKey) }}
+          </MenuRow>
+        );
+      };
+    },
+  });
+  return Object.assign(Part, { docxRow: rowId });
+}
+
+/** Select every cell of the table at the selection. @public */
+export const ContextMenuSelectTable = defineTableCommandRow(
+  'table.selectTable',
+  { type: 'selectTableRegion', region: 'table' },
+  { labelKey: 'table.selectTable', paths: tableChromeIconPaths('select_all') }
+);
+
+/** @public */
+export const ContextMenuInsertRowAbove = defineTableCommandRow(
+  'table.insertRowAbove',
+  { type: 'insertRow', where: 'above' },
+  { labelKey: 'table.insertRowAbove', paths: tableChromeIconPaths('table_rows') }
+);
+
+/** @public */
+export const ContextMenuInsertRowBelow = defineTableCommandRow(
+  'table.insertRowBelow',
+  { type: 'insertRow', where: 'below' },
+  { labelKey: 'table.insertRowBelow', paths: tableChromeIconPaths('table_rows') }
+);
+
+/** @public */
+export const ContextMenuInsertColumnLeft = defineTableCommandRow(
+  'table.insertColumnLeft',
+  { type: 'insertColumn', where: 'left' },
+  { labelKey: 'table.insertColumnLeft', paths: tableChromeIconPaths('view_column') }
+);
+
+/** @public */
+export const ContextMenuInsertColumnRight = defineTableCommandRow(
+  'table.insertColumnRight',
+  { type: 'insertColumn', where: 'right' },
+  { labelKey: 'table.insertColumnRight', paths: tableChromeIconPaths('view_column') }
+);
+
+/** Merge the selected cells into one cell. @public */
+export const ContextMenuMergeCells = defineTableCommandRow(
+  'table.mergeCells',
+  { type: 'mergeCells' },
+  { labelKey: 'table.mergeCells', paths: tableChromeIconPaths('call_merge') }
+);
+
+/** Open the Split cells dialog for the cell at the selection. @public */
+export const ContextMenuSplitCell = Object.assign(
+  defineComponent({
+    name: 'ContextMenuTable_table_splitCell',
+    props: {
+      icon: { type: null as unknown as PropType<VNode>, default: undefined },
+      labelKey: { type: String, default: undefined },
+      className: { type: String, default: undefined },
+      hidden: { type: Boolean, default: undefined },
+    },
+    setup(props) {
+      const { close } = useContextMenuContext();
+      const label = useMenuLabel();
+      const tableVisible = useTableContextMenuVisible();
+      const dialogs = useDialogHost();
+      // The slot's probe answers whether the cell splits; the dialog picks the counts.
+      const cmd = useEditorCommand('table.splitCell');
+      return () => {
+        if (props.hidden || !tableVisible.value || !dialogs) return null;
+        return (
+          <MenuRow
+            {...menuRowSlot('table.splitCell')}
+            icon={props.icon ?? chromeIcon(tableChromeIconPaths('call_split')) ?? undefined}
+            disabled={!cmd.isEnabled.value}
+            {...(cmd.disabledReason.value ? { title: cmd.disabledReason.value } : {})}
+            {...(props.className ? { class: props.className } : {})}
+            onSelect={() => {
+              // Focus goes back to the document first, so closing the dialog returns it there.
+              close(true);
+              dialogs.open('splitCell');
+            }}
+          >
+            {{ default: () => label(props.labelKey ?? 'table.splitCell') }}
+          </MenuRow>
+        );
+      };
+    },
+  }),
+  { docxRow: 'table.splitCell' }
+);
+
+/** @public */
+export const ContextMenuDeleteTableRow = defineTableCommandRow(
+  'table.deleteRow',
+  { type: 'deleteRow' },
+  {
+    labelKey: 'table.deleteRow',
+    paths: tableChromeIconPaths('delete_sweep'),
+    destructive: true,
+  }
+);
+
+/** @public */
+export const ContextMenuDeleteTableColumn = defineTableCommandRow(
+  'table.deleteColumn',
+  { type: 'deleteColumn' },
+  {
+    labelKey: 'table.deleteColumn',
+    paths: tableChromeIconPaths('view_column'),
+    destructive: true,
+  }
+);
+
+/** @public */
+export const ContextMenuDeleteTable = defineTableCommandRow(
+  'table.deleteTable',
+  { type: 'deleteTable' },
+  {
+    labelKey: 'table.deleteTable',
+    paths: tableChromeIconPaths('delete'),
+    destructive: true,
+  }
+);
+
+const CELL_VERTICAL_ALIGNMENT_COMMANDS = [
+  { alignment: 'top', labelKey: 'tableAdvanced.top', icon: 'vertical_align_top' },
+  { alignment: 'center', labelKey: 'tableAdvanced.middle', icon: 'vertical_align_center' },
+  { alignment: 'bottom', labelKey: 'tableAdvanced.bottom', icon: 'vertical_align_bottom' },
+] as const;
+
+/** @public */
+export const ContextMenuCellVerticalAlignment = defineComponent({
+  name: 'ContextMenuCellVerticalAlignment',
+  props: {
+    hidden: { type: Boolean, default: undefined },
+  },
+  setup(props) {
+    const { close } = useContextMenuContext();
+    const label = useMenuLabel();
+    const tableVisible = useTableContextMenuVisible();
+    const top = useEditorCommand({ type: 'setTableCellVerticalAlignment', alignment: 'top' });
+    const center = useEditorCommand({
+      type: 'setTableCellVerticalAlignment',
+      alignment: 'center',
+    });
+    const bottom = useEditorCommand({
+      type: 'setTableCellVerticalAlignment',
+      alignment: 'bottom',
+    });
+    const states = [top, center, bottom] as const;
+    return () => {
+      if (props.hidden || !tableVisible.value) return null;
+      return (
+        <div class="docx-contextmenu__table-align">
+          <span class="docx-contextmenu__table-align-label">
+            {label('tableAdvanced.verticalAlignment')}
+          </span>
+          <div
+            class="docx-contextmenu__table-align-buttons"
+            role="group"
+            aria-label={label('tableAdvanced.verticalAlignment')}
+          >
+            {CELL_VERTICAL_ALIGNMENT_COMMANDS.map((item, index) => {
+              const state = states[index]!;
+              return (
+                <button
+                  key={item.alignment}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={false}
+                  aria-label={label(item.labelKey)}
+                  title={state.disabledReason.value ?? label(item.labelKey)}
+                  aria-disabled={!state.isEnabled.value}
+                  class="docx-contextmenu__table-align-button"
+                  onMousedown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onClick={() => {
+                    if (state.execute()) close(true);
+                  }}
+                >
+                  {chromeIcon(tableChromeIconPaths(item.icon))}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      );
+    };
+  },
+});
+
+ContextMenuCellVerticalAlignment.docxRow = 'table.cellVerticalAlignment' as const;
+
+/** The right-clicked table of contents in a command; without an id, the engine picks one. */
+const withToc = (tocId: string | null) => (tocId ? { tocId } : {});
+const refreshToc =
+  (mode: 'entire' | 'pageNumbers') =>
+  (tocId: string | null): EditorCommand => ({ type: 'refreshToc', mode, ...withToc(tocId) });
+const removeToc = (tocId: string | null): EditorCommand => ({
+  type: 'removeToc',
+  ...withToc(tocId),
+});
+
+function defineTocCommandRow(
+  rowId: string,
+  commandOf: (tocId: string | null) => EditorCommand,
+  defaults: { labelKey: string; paths: readonly string[] }
+) {
+  const Part = defineComponent({
+    name: `ContextMenuToc_${rowId.replace(/\./g, '_')}`,
+    props: {
+      icon: { type: null as unknown as PropType<VNode>, default: undefined },
+      labelKey: { type: String, default: undefined },
+      className: { type: String, default: undefined },
+      hidden: { type: Boolean, default: undefined },
+    },
+    setup(props) {
+      const editorRef = useDocxEditor();
+      const { close, tocId } = useContextMenuContext();
+      const label = useMenuLabel();
+      const command = computed(() => commandOf(tocId));
+      const cmd = useEditorCommand(command as unknown as EditorCommand);
+      return () => {
+        if (props.hidden || tocId === null) return null;
+        return (
+          <MenuRow
+            {...menuRowSlot(rowId)}
+            icon={props.icon ?? chromeIcon(defaults.paths) ?? undefined}
+            disabled={!cmd.isEnabled.value}
+            {...(cmd.disabledReason.value ? { title: cmd.disabledReason.value } : {})}
+            onSelect={() => {
+              editorRef.value?.exec(command.value);
+              close(true);
+            }}
+            {...(props.className ? { className: props.className } : {})}
+          >
+            {{ default: () => label(props.labelKey ?? defaults.labelKey) }}
+          </MenuRow>
+        );
+      };
+    },
+  });
+  return Object.assign(Part, { docxRow: rowId });
+}
+
+/** @public */
+export const ContextMenuRefreshToc = defineTocCommandRow('toc.refresh', refreshToc('entire'), {
+  labelKey: 'toc.refresh',
+  paths: REFRESH_TOC_PATHS,
+});
+
+/** @public */
+export const ContextMenuRefreshTocPageNumbers = defineTocCommandRow(
+  'toc.refreshPageNumbers',
+  refreshToc('pageNumbers'),
+  { labelKey: 'toc.refreshPageNumbers', paths: REFRESH_TOC_PAGE_NUMBERS_PATHS }
+);
+
+/** @public */
+export const ContextMenuRemoveToc = defineTocCommandRow('toc.remove', removeToc, {
+  labelKey: 'toc.remove',
+  paths: DELETE_PATHS,
+});
+
+/** @internal */
+export const TOC_CONTEXT_ROWS = [
+  ContextMenuRefreshToc,
+  ContextMenuRefreshTocPageNumbers,
+  ContextMenuRemoveToc,
+] as const;
+
+/** @internal */
+export function useTableContextMenuVisible() {
+  return useEditorState(
+    (snapshot) => snapshot.table != null,
+    (a, b) => a === b
+  );
+}
+
+/** @internal */
+export const TABLE_CONTEXT_ROWS = [
+  ContextMenuSelectTable,
+  ContextMenuInsertRowAbove,
+  ContextMenuInsertRowBelow,
+  ContextMenuInsertColumnLeft,
+  ContextMenuInsertColumnRight,
+  ContextMenuDeleteTableRow,
+  ContextMenuDeleteTableColumn,
+  ContextMenuDeleteTable,
+  ContextMenuCellVerticalAlignment,
+] as const;
+
+/** @public */
+export interface ContextMenuItemProps {
+  label: string;
+  icon?: DocxEditorChildren;
+  shortcut?: string;
+  disabled?: boolean;
+  disabledReason?: string;
+  active?: boolean;
+  onSelect?: () => void;
+  className?: string;
+}
+
+/** @public */
+export const ContextMenuItem = defineComponent({
+  name: 'ContextMenuItem',
+  props: {
+    label: { type: String, required: true },
+    icon: { type: null as unknown as PropType<VNode>, default: undefined },
+    shortcut: { type: String, default: undefined },
+    disabled: { type: Boolean, default: undefined },
+    disabledReason: { type: String, default: undefined },
+    active: { type: Boolean, default: undefined },
+    onSelect: { type: Function as PropType<() => void>, default: undefined },
+    className: { type: String, default: undefined },
+  },
+  setup(props) {
+    const { close } = useContextMenuContext();
+    return () =>
+      h(
+        MenuRow,
+        {
+          ...(props.icon ? { icon: props.icon } : {}),
+          ...(props.shortcut ? { shortcut: props.shortcut } : {}),
+          ...(props.disabled ? { disabled: props.disabled } : {}),
+          ...(props.disabled && props.disabledReason ? { title: props.disabledReason } : {}),
+          ...(props.active !== undefined ? { active: props.active } : {}),
+          onSelect: () => {
+            // Close first: see the React twin.
+            close(true);
+            props.onSelect?.();
+          },
+          ...(props.className ? { className: props.className } : {}),
+        },
+        { default: () => props.label }
+      );
+  },
+});
+
+/** Props for `DocxEditor.ContextMenu.Start`. @public */
+export interface ContextMenuStartProps {
+  children?: DocxEditorChildren;
+}

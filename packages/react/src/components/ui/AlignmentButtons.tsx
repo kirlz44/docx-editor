@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react';
 /**
- * Alignment Dropdown Component (Google Docs style)
+ * Alignment Dropdown Component
  *
  * A single dropdown button for paragraph alignment controls:
  * - Shows current alignment icon + chevron
@@ -8,17 +9,25 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
-import type { ParagraphAlignment } from '@eigenpal/docx-core/types/document';
+import type { CSSProperties } from 'react';
 import { MaterialSymbol } from './MaterialSymbol';
 import { Button } from './Button';
 import { Tooltip } from './Tooltip';
 import { cn } from '../../lib/utils';
-import { useFixedDropdown } from './useFixedDropdown';
+import { useFixedDropdown } from '../../hooks/useFixedDropdown';
+import { useTranslation } from '../../i18n';
+import type { TranslationKey } from '../../i18n';
 
 // ============================================================================
 // TYPES
 // ============================================================================
+
+/**
+ * The paragraph alignments this control understands, in OOXML `w:jc`
+ * vocabulary (`both` is justify; `distribute` renders as justify).
+ * Presentation-only: the dropdown emits the first four.
+ */
+export type ParagraphAlignment = 'left' | 'center' | 'right' | 'both' | 'distribute';
 
 /**
  * Alignment option for the buttons
@@ -34,6 +43,10 @@ export interface AlignmentOption {
   iconName: string;
   /** Keyboard shortcut hint */
   shortcut?: string;
+  /** Translation key for label */
+  labelKey: TranslationKey;
+  /** Translation key for shortcut */
+  shortcutKey?: TranslationKey;
 }
 
 /**
@@ -90,6 +103,8 @@ const ALIGNMENT_OPTIONS: AlignmentOption[] = [
   {
     value: 'left',
     label: 'Align Left',
+    labelKey: 'alignment.alignLeft',
+    shortcutKey: 'alignment.alignLeftShortcut',
     icon: <MaterialSymbol name="format_align_left" size={ICON_SIZE} />,
     iconName: 'format_align_left',
     shortcut: 'Ctrl+L',
@@ -97,6 +112,8 @@ const ALIGNMENT_OPTIONS: AlignmentOption[] = [
   {
     value: 'center',
     label: 'Center',
+    labelKey: 'alignment.center',
+    shortcutKey: 'alignment.centerShortcut',
     icon: <MaterialSymbol name="format_align_center" size={ICON_SIZE} />,
     iconName: 'format_align_center',
     shortcut: 'Ctrl+E',
@@ -104,6 +121,8 @@ const ALIGNMENT_OPTIONS: AlignmentOption[] = [
   {
     value: 'right',
     label: 'Align Right',
+    labelKey: 'alignment.alignRight',
+    shortcutKey: 'alignment.alignRightShortcut',
     icon: <MaterialSymbol name="format_align_right" size={ICON_SIZE} />,
     iconName: 'format_align_right',
     shortcut: 'Ctrl+R',
@@ -111,6 +130,8 @@ const ALIGNMENT_OPTIONS: AlignmentOption[] = [
   {
     value: 'both',
     label: 'Justify',
+    labelKey: 'alignment.justify',
+    shortcutKey: 'alignment.justifyShortcut',
     icon: <MaterialSymbol name="format_align_justify" size={ICON_SIZE} />,
     iconName: 'format_align_justify',
     shortcut: 'Ctrl+J',
@@ -129,6 +150,7 @@ export function AlignmentButtons({
   onChange,
   disabled = false,
 }: AlignmentButtonsProps) {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const onClose = useCallback(() => setIsOpen(false), []);
   const { containerRef, dropdownRef, dropdownStyle, handleMouseDown } = useFixedDropdown({
@@ -150,19 +172,23 @@ export function AlignmentButtons({
   const currentOption =
     ALIGNMENT_OPTIONS.find((opt) => opt.value === value) || ALIGNMENT_OPTIONS[0];
 
+  const currentLabel = t(currentOption.labelKey);
+  const currentShortcut = currentOption.shortcutKey ? t(currentOption.shortcutKey) : undefined;
+  const ariaText = `${currentLabel}${currentShortcut ? ` (${currentShortcut})` : ''}`;
+
   const triggerButton = (
     <Button
       variant="ghost"
       size="icon-sm"
       className={cn(
-        'text-slate-500 hover:text-slate-900 hover:bg-slate-100/80',
-        isOpen && 'bg-slate-100',
+        'text-muted-foreground hover:text-foreground hover:bg-muted/80',
+        isOpen && 'bg-muted',
         disabled && 'opacity-30 cursor-not-allowed'
       )}
       onMouseDown={handleMouseDown}
       onClick={() => !disabled && setIsOpen((prev) => !prev)}
       disabled={disabled}
-      aria-label={`${currentOption.label}${currentOption.shortcut ? ` (${currentOption.shortcut})` : ''}`}
+      aria-label={ariaText}
       aria-expanded={isOpen}
       aria-haspopup="true"
       data-testid="toolbar-alignment"
@@ -174,25 +200,17 @@ export function AlignmentButtons({
 
   return (
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-block' }}>
-      {!isOpen ? (
-        <Tooltip
-          content={`${currentOption.label}${currentOption.shortcut ? ` (${currentOption.shortcut})` : ''}`}
-        >
-          {triggerButton}
-        </Tooltip>
-      ) : (
-        triggerButton
-      )}
+      {!isOpen ? <Tooltip content={ariaText}>{triggerButton}</Tooltip> : triggerButton}
 
       {isOpen && !disabled && (
         <div
           ref={dropdownRef}
           style={{
             ...dropdownStyle,
-            backgroundColor: 'white',
+            backgroundColor: 'var(--doc-surface)',
             border: '1px solid var(--doc-border)',
             borderRadius: 8,
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
+            boxShadow: '0 4px 16px var(--doc-shadow)',
             padding: 6,
           }}
           onMouseDown={(e) => e.stopPropagation()}
@@ -200,11 +218,13 @@ export function AlignmentButtons({
           <div style={{ display: 'flex', gap: 2 }}>
             {ALIGNMENT_OPTIONS.map((option) => {
               const isActive = value === option.value;
+              const optLabel = t(option.labelKey);
+              const optShortcut = option.shortcutKey ? t(option.shortcutKey) : undefined;
               return (
                 <button
                   key={option.value}
                   type="button"
-                  title={`${option.label}${option.shortcut ? ` (${option.shortcut})` : ''}`}
+                  title={`${optLabel}${optShortcut ? ` (${optShortcut})` : ''}`}
                   data-testid={`alignment-${option.value}`}
                   style={{
                     display: 'flex',

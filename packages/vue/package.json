@@ -1,9 +1,7 @@
 {
-  "name": "@eigenpal/docx-editor-vue",
-  "version": "0.0.1",
-  "private": true,
-  "description": "Vue.js wrapper for the DOCX editor - community contributed",
-  "type": "module",
+  "name": "@docx-editor.dev/vue",
+  "version": "2.43.0",
+  "description": "Vue 3 DOCX editor adapter for the @docx-editor.dev editor contract.",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,20 +10,40 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
-    }
+    },
+    "./styles.css": "./src/styles/editor.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "licenses",
+    "docs",
+    "src/styles",
+    "!dist/metafile-*.json",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsup",
-    "typecheck": "tsc --noEmit"
+    "build": "node ../../scripts/check-built-siblings.mjs && tsup",
+    "typecheck": "bun check",
+    "api:extract": "node ../../scripts/api-extractor.mjs --package @docx-editor.dev/vue --local",
+    "api:check": "node ../../scripts/api-extractor.mjs --package @docx-editor.dev/vue"
   },
   "peerDependencies": {
-    "vue": "^3.0.0"
+    "@docx-editor.dev/core": "~2.43.0",
+    "vue": "^3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@docx-editor.dev/core": "workspace:*",
+    "fflate": "^0.8.2",
+    "vue": "^3.5.46",
+    "typescript7": "npm:typescript@^7.0.2"
   },
   "dependencies": {
-    "@eigenpal/docx-core": "workspace:*"
+    "@docx-editor.dev/i18n": "^2.43.0"
   },
   "keywords": [
     "docx",
@@ -34,17 +52,20 @@
     "word",
     "document"
   ],
-  "author": "EigenPal",
-  "license": "MIT",
+  "author": {
+    "name": "Jedr Blaszyk",
+    "email": "jedr@eigenpal.com",
+    "url": "https://github.com/jedrazb"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://docx-editor.dev/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/eigenpal/docx-js-editor.git",
+    "url": "https://github.com/eigenpal/docx-editor.git",
     "directory": "packages/vue"
   },
   "publishConfig": {
     "access": "public"
   },
-  "devDependencies": {
-    "prosemirror-view": "^1.41.6"
-  }
+  "type": "module"
 }

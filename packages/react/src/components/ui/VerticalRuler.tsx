@@ -6,22 +6,23 @@
  * - Top and bottom margin indicators
  * - Optional dragging to adjust margins
  * - Support for zoom levels
- *
- * Similar to Google Docs' vertical ruler.
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import type { CSSProperties } from 'react';
-import type { SectionProperties } from '@eigenpal/docx-core/types/document';
-import { twipsToPixels, pixelsToTwips, formatPx } from '@eigenpal/docx-core/utils/units';
+import type { RulerPageSetup } from './HorizontalRuler';
+import { twipsToPixels, pixelsToTwips, formatPx } from '../../lib/units';
+import { useChromeDir, useTranslation } from '../../i18n';
+import { hostDocumentOf } from '@docx-editor.dev/core/editor';
+import { useRulerLengthText } from './ruler-length';
 
 // ============================================================================
 // TYPES
 // ============================================================================
 
 export interface VerticalRulerProps {
-  /** Section properties for page layout */
-  sectionProps?: SectionProperties | null;
+  /** Section page setup (`Editor.getPageSetup()`), twips throughout */
+  pageSetup?: RulerPageSetup | null;
   /** Zoom level (1.0 = 100%) */
   zoom?: number;
   /** Whether margins can be dragged to adjust */
@@ -30,6 +31,8 @@ export interface VerticalRulerProps {
   onTopMarginChange?: (marginTwips: number) => void;
   /** Callback when bottom margin changes (in twips) */
   onBottomMarginChange?: (marginTwips: number) => void;
+  /** Fires when a margin drag is released — the moment to commit what the drag previewed. */
+  onMarginDragEnd?: () => void;
   /** Unit to display (inches or cm) */
   unit?: 'inch' | 'cm';
   /** Additional CSS class name */
@@ -49,8 +52,10 @@ const DEFAULT_MARGIN_TWIPS = 1440; // 1 inch
 const TWIPS_PER_INCH = 1440;
 const TWIPS_PER_CM = 567;
 
-// Ruler styling - Google Docs style
-const RULER_WIDTH = 20;
+// Ruler styling
+// Exported so the outline toggle/panel can inset past the vertical ruler
+// (it overlays the editor's inline-start edge) instead of rendering on top of it.
+export const RULER_WIDTH = 20;
 const RULER_TEXT_COLOR = 'var(--doc-text-muted)';
 const RULER_TICK_COLOR = 'var(--doc-text-subtle)';
 const MARKER_COLOR = 'var(--doc-primary)';
@@ -62,23 +67,49 @@ const MARKER_ACTIVE_COLOR = 'var(--doc-primary-hover)';
 // ============================================================================
 
 export function VerticalRuler({
-  sectionProps,
+  pageSetup,
   zoom = 1,
   editable = false,
   onTopMarginChange,
   onBottomMarginChange,
+  onMarginDragEnd,
   unit = 'inch',
   className = '',
   style,
 }: VerticalRulerProps): React.ReactElement {
+  const { t } = useTranslation();
+  const lengthText = useRulerLengthText(unit);
+  // Ticks and margin markers face the page from the inline end of the chrome direction.
+  const dir = useChromeDir();
   const [dragging, setDragging] = useState<MarkerType | null>(null);
   const [hoveredMarker, setHoveredMarker] = useState<MarkerType | null>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
 
   // Get page dimensions
-  const pageHeightTwips = sectionProps?.pageHeight ?? DEFAULT_PAGE_HEIGHT_TWIPS;
-  const topMarginTwips = sectionProps?.marginTop ?? DEFAULT_MARGIN_TWIPS;
-  const bottomMarginTwips = sectionProps?.marginBottom ?? DEFAULT_MARGIN_TWIPS;
+  const pageHeightTwips = pageSetup?.pageHeightTwips ?? DEFAULT_PAGE_HEIGHT_TWIPS;
+  const topMarginTwips = pageSetup?.marginsTwips.top ?? DEFAULT_MARGIN_TWIPS;
+  const bottomMarginTwips = pageSetup?.marginsTwips.bottom ?? DEFAULT_MARGIN_TWIPS;
+
+  const handleKeyDown = (event: React.KeyboardEvent, marker: MarkerType) => {
+    if (!editable || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const current = marker === 'topMargin' ? topMarginTwips : bottomMarginTwips;
+    const other = marker === 'topMargin' ? bottomMarginTwips : topMarginTwips;
+    const maximum = Math.max(0, pageHeightTwips - other - 720);
+    const step = event.shiftKey
+      ? 1
+      : Math.round(unit === 'cm' ? TWIPS_PER_CM / 10 : TWIPS_PER_INCH / 8);
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? maximum
+          : Math.max(0, Math.min(maximum, current + (event.key === 'ArrowUp' ? step : -step)));
+    if (next === current) return;
+    (marker === 'topMargin' ? onTopMarginChange : onBottomMarginChange)?.(next);
+    onMarginDragEnd?.();
+  };
 
   // Convert to pixels with zoom
   const pageHeightPx = twipsToPixels(pageHeightTwips) * zoom;
@@ -129,17 +160,19 @@ export function VerticalRuler({
 
   // Handle drag end
   const handleDragEnd = useCallback(() => {
+    if (dragging !== null) onMarginDragEnd?.();
     setDragging(null);
-  }, []);
+  }, [dragging, onMarginDragEnd]);
 
   // Add/remove document event listeners
   useEffect(() => {
     if (dragging) {
-      document.addEventListener('mousemove', handleDrag);
-      document.addEventListener('mouseup', handleDragEnd);
+      const doc = hostDocumentOf(rulerRef.current);
+      doc.addEventListener('mousemove', handleDrag);
+      doc.addEventListener('mouseup', handleDragEnd);
       return () => {
-        document.removeEventListener('mousemove', handleDrag);
-        document.removeEventListener('mouseup', handleDragEnd);
+        doc.removeEventListener('mousemove', handleDrag);
+        doc.removeEventListener('mouseup', handleDragEnd);
       };
     }
   }, [dragging, handleDrag, handleDragEnd]);
@@ -163,17 +196,17 @@ export function VerticalRuler({
       ref={rulerRef}
       className={`docx-vertical-ruler ${className}`}
       style={rulerStyle}
-      role="slider"
-      aria-label="Vertical ruler"
-      aria-orientation="vertical"
+      dir={dir}
+      role="group"
+      aria-label={t('ruler.vertical')}
     >
       {/* Tick marks */}
       <div
         style={{
           position: 'absolute',
           top: 0,
-          left: 0,
-          right: 0,
+          insetInlineStart: 0,
+          insetInlineEnd: 0,
           bottom: 0,
           pointerEvents: 'none',
         }}
@@ -186,6 +219,10 @@ export function VerticalRuler({
       {/* Top margin marker */}
       <VerticalMarginMarker
         type="topMargin"
+        value={topMarginTwips}
+        maximum={Math.max(0, pageHeightTwips - bottomMarginTwips - 720)}
+        valueText={lengthText(topMarginTwips)}
+        onKeyDown={(event) => handleKeyDown(event, 'topMargin')}
         position={topMarginPx}
         editable={editable}
         isDragging={dragging === 'topMargin'}
@@ -198,6 +235,10 @@ export function VerticalRuler({
       {/* Bottom margin marker */}
       <VerticalMarginMarker
         type="bottomMargin"
+        value={bottomMarginTwips}
+        maximum={Math.max(0, pageHeightTwips - topMarginTwips - 720)}
+        valueText={lengthText(bottomMarginTwips)}
+        onKeyDown={(event) => handleKeyDown(event, 'bottomMargin')}
         position={pageHeightPx - bottomMarginPx}
         editable={editable}
         isDragging={dragging === 'bottomMargin'}
@@ -224,7 +265,7 @@ function VerticalTick({ tick }: { tick: VerticalTickData }): React.ReactElement 
   const tickStyle: CSSProperties = {
     position: 'absolute',
     top: formatPx(tick.position),
-    right: 0,
+    insetInlineEnd: 0,
     height: 1,
     width: tick.width,
     backgroundColor: RULER_TICK_COLOR,
@@ -233,7 +274,7 @@ function VerticalTick({ tick }: { tick: VerticalTickData }): React.ReactElement 
   const labelStyle: CSSProperties = {
     position: 'absolute',
     top: formatPx(tick.position),
-    left: 2,
+    insetInlineStart: 2,
     transform: 'translateY(-50%)',
     fontSize: '9px',
     color: RULER_TEXT_COLOR,
@@ -252,6 +293,11 @@ function VerticalTick({ tick }: { tick: VerticalTickData }): React.ReactElement 
 interface VerticalMarginMarkerProps {
   type: 'topMargin' | 'bottomMargin';
   position: number;
+  value: number;
+  maximum: number;
+  /** The value as display text, such as `2.54 cm`. */
+  valueText: string;
+  onKeyDown: (event: React.KeyboardEvent) => void;
   editable: boolean;
   isDragging: boolean;
   isHovered: boolean;
@@ -263,6 +309,10 @@ interface VerticalMarginMarkerProps {
 function VerticalMarginMarker({
   type,
   position,
+  value,
+  maximum,
+  valueText,
+  onKeyDown,
   editable,
   isDragging,
   isHovered,
@@ -270,29 +320,30 @@ function VerticalMarginMarker({
   onMouseLeave,
   onMouseDown,
 }: VerticalMarginMarkerProps): React.ReactElement {
+  const { t } = useTranslation();
   const color = isDragging ? MARKER_ACTIVE_COLOR : isHovered ? MARKER_HOVER_COLOR : MARKER_COLOR;
 
   const markerStyle: CSSProperties = {
     position: 'absolute',
     top: formatPx(position - 5),
-    right: 0,
+    insetInlineEnd: 0,
     width: RULER_WIDTH,
     height: 10,
     cursor: editable ? 'ns-resize' : 'default',
     zIndex: isDragging ? 10 : 1,
   };
 
-  // Triangle pointing left (for top) or right (for bottom)
+  // Triangle pointing toward the page edge it sits beside
   const triangleStyle: CSSProperties = {
     position: 'absolute',
     top: 0,
-    right: 2,
+    insetInlineEnd: 2,
     width: 0,
     height: 0,
     borderTop: '5px solid transparent',
     borderBottom: '5px solid transparent',
-    borderRight: `8px solid ${color}`,
-    transition: 'border-right-color 0.1s',
+    borderInlineEnd: `8px solid ${color}`,
+    transition: 'border-inline-end-color 0.1s',
   };
 
   return (
@@ -303,8 +354,14 @@ function VerticalMarginMarker({
       onMouseLeave={onMouseLeave}
       onMouseDown={onMouseDown}
       role="slider"
-      aria-label={type === 'topMargin' ? 'Top margin' : 'Bottom margin'}
+      aria-label={type === 'topMargin' ? t('ruler.topMargin') : t('ruler.bottomMargin')}
       aria-orientation="vertical"
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={maximum}
+      aria-valuetext={valueText}
+      aria-disabled={!editable}
+      onKeyDown={onKeyDown}
       tabIndex={editable ? 0 : -1}
     >
       <div style={triangleStyle} />

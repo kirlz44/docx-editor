@@ -1,13 +1,21 @@
+import type { DocxEditorChildren } from '../../docx-editor-children';
+import type { ReactNode } from 'react';
 /**
  * MenuDropdown — a reusable dropdown menu with text label trigger
  *
  * Uses position:fixed so dropdowns escape overflow:auto/hidden ancestors.
- * Supports submenu panels that appear to the right on hover (Google Docs style).
+ * Supports submenu panels that appear to the right on hover.
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { MaterialSymbol } from './MaterialSymbol';
+import {
+  isComposingKeyEvent,
+  hostDocumentOf,
+  hostWindowOf,
+  listenForOutsidePress,
+} from '@docx-editor.dev/core/editor';
 
 export interface MenuItem {
   icon?: string;
@@ -18,7 +26,7 @@ export interface MenuItem {
   /** Custom content to render instead of a simple menu item */
   customContent?: ReactNode;
   /** Submenu content that appears to the right on hover */
-  submenuContent?: (closeMenu: () => void) => ReactNode;
+  submenuContent?: (closeMenu: () => void) => DocxEditorChildren;
 }
 
 export interface MenuSeparator {
@@ -35,6 +43,9 @@ interface MenuDropdownProps {
   label: string;
   items: MenuEntry[];
   disabled?: boolean;
+  /** When true, the trigger renders a down-arrow caret next to the label.
+   *  Default `false` — every in-tree caller is a top-level menubar button. */
+  showChevron?: boolean;
 }
 
 const triggerStyle: CSSProperties = {
@@ -48,7 +59,7 @@ const triggerStyle: CSSProperties = {
   cursor: 'pointer',
   fontSize: 13,
   fontWeight: 400,
-  color: 'var(--doc-text, #374151)',
+  color: 'var(--doc-text)',
   whiteSpace: 'nowrap',
   height: 28,
   lineHeight: '28px',
@@ -56,7 +67,7 @@ const triggerStyle: CSSProperties = {
 
 const triggerOpenStyle: CSSProperties = {
   ...triggerStyle,
-  background: 'var(--doc-hover, #f3f4f6)',
+  background: 'var(--doc-bg-hover)',
 };
 
 const menuItemStyle: CSSProperties = {
@@ -68,7 +79,7 @@ const menuItemStyle: CSSProperties = {
   background: 'transparent',
   cursor: 'pointer',
   fontSize: 13,
-  color: 'var(--doc-text, #374151)',
+  color: 'var(--doc-text)',
   width: '100%',
   textAlign: 'left',
   whiteSpace: 'nowrap',
@@ -82,14 +93,14 @@ const menuItemDisabledStyle: CSSProperties = {
 
 const separatorStyle: CSSProperties = {
   height: 1,
-  backgroundColor: 'var(--doc-border, #e5e7eb)',
+  backgroundColor: 'var(--doc-border)',
   margin: '4px 0',
 };
 
 const shortcutStyle: CSSProperties = {
   marginLeft: 'auto',
   fontSize: 12,
-  color: 'var(--doc-text-muted, #9ca3af)',
+  color: 'var(--doc-text-muted)',
 };
 
 const submenuPanelStyle: CSSProperties = {
@@ -97,15 +108,15 @@ const submenuPanelStyle: CSSProperties = {
   left: '100%',
   top: -4,
   marginLeft: 2,
-  backgroundColor: 'white',
-  border: '1px solid var(--doc-border, #d1d5db)',
+  backgroundColor: 'var(--doc-surface)',
+  border: '1px solid var(--doc-border)',
   borderRadius: 6,
-  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
+  boxShadow: '0 4px 12px var(--doc-shadow)',
   padding: 8,
   zIndex: 1001,
 };
 
-export function MenuDropdown({ label, items, disabled }: MenuDropdownProps) {
+export function MenuDropdown({ label, items, disabled, showChevron = false }: MenuDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [hoveredSubmenu, setHoveredSubmenu] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -130,20 +141,8 @@ export function MenuDropdown({ label, items, disabled }: MenuDropdownProps) {
   useEffect(() => {
     if (!isOpen) return;
 
-    function handleClickOutside(e: MouseEvent) {
-      const target = e.target as Node;
-      if (
-        triggerRef.current &&
-        !triggerRef.current.contains(target) &&
-        dropdownRef.current &&
-        !dropdownRef.current.contains(target)
-      ) {
-        closeMenu();
-      }
-    }
-
     function handleEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape') closeMenu();
+      if (e.key === 'Escape' && !isComposingKeyEvent(e)) closeMenu();
     }
 
     // Close on scroll of any ancestor (dropdown position would be stale)
@@ -151,13 +150,25 @@ export function MenuDropdown({ label, items, disabled }: MenuDropdownProps) {
       closeMenu();
     }
 
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleEscape);
-    window.addEventListener('scroll', handleScroll, true);
+    const doc = hostDocumentOf(triggerRef.current);
+    const win = hostWindowOf(triggerRef.current);
+    // A press inside the trigger or the menu keeps it open. Without both elements the
+    // menu has nothing to stay open for, so the press closes it.
+    const stopPress = listenForOutsidePress({
+      popup: triggerRef.current,
+      contains: (node) =>
+        !triggerRef.current ||
+        !dropdownRef.current ||
+        triggerRef.current.contains(node) ||
+        dropdownRef.current.contains(node),
+      close: closeMenu,
+    });
+    doc.addEventListener('keydown', handleEscape);
+    win.addEventListener('scroll', handleScroll, true);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
-      window.removeEventListener('scroll', handleScroll, true);
+      stopPress();
+      doc.removeEventListener('keydown', handleEscape);
+      win.removeEventListener('scroll', handleScroll, true);
     };
   }, [isOpen, closeMenu]);
 
@@ -179,7 +190,7 @@ export function MenuDropdown({ label, items, disabled }: MenuDropdownProps) {
         style={isOpen ? triggerOpenStyle : triggerStyle}
       >
         {label}
-        <MaterialSymbol name="arrow_drop_down" size={16} />
+        {showChevron && <MaterialSymbol name="arrow_drop_down" size={16} />}
       </button>
 
       {isOpen && (
@@ -189,10 +200,10 @@ export function MenuDropdown({ label, items, disabled }: MenuDropdownProps) {
             position: 'fixed',
             top: dropdownPos.top,
             left: dropdownPos.left,
-            backgroundColor: 'white',
-            border: '1px solid var(--doc-border, #d1d5db)',
+            backgroundColor: 'var(--doc-surface)',
+            border: '1px solid var(--doc-border)',
             borderRadius: 6,
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
+            boxShadow: '0 4px 12px var(--doc-shadow)',
             padding: '4px 0',
             zIndex: 10000,
             minWidth: 200,
@@ -230,7 +241,7 @@ export function MenuDropdown({ label, items, disabled }: MenuDropdownProps) {
                   onMouseOver={(e) => {
                     if (!item.disabled) {
                       (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                        'var(--doc-hover, #f3f4f6)';
+                        'var(--doc-bg-hover)';
                     }
                   }}
                   onMouseOut={(e) => {

@@ -1,11 +1,8 @@
-/** Sidebar width in pixels. */
-export const SIDEBAR_WIDTH = 340;
-
-/** Gap between the page's right edge and the sidebar (px). */
-export const SIDEBAR_PAGE_GAP = 12;
-
-/** How far left the viewport shifts to center doc + sidebar as a unit. */
-export const SIDEBAR_DOCUMENT_SHIFT = (SIDEBAR_PAGE_GAP + SIDEBAR_WIDTH) / 2;
-
-/** Minimum gap between stacked cards to avoid overlap. */
-export const MIN_CARD_GAP = 8;
+// Sidebar geometry, re-exported from the ported module. Kept in the adapter;
+// the greenfield core owns no sidebar constants, so the values live in `lib/`.
+export {
+  SIDEBAR_WIDTH,
+  SIDEBAR_PAGE_GAP,
+  SIDEBAR_DOCUMENT_SHIFT,
+  MIN_CARD_GAP,
+} from '../../lib/sidebarConstants';

@@ -1,0 +1,565 @@
+---
+title: 'Images and drawings'
+description: 'Insert, read, and edit DOCX pictures and text boxes from React or Vue, and replace unsupported drawing previews.'
+category: 'Guides'
+seoTitle: 'Images and floating pictures'
+---
+
+The editor displays inline and floating DrawingML pictures (`w:drawing` with `pic:pic`). React and Vue ship controls to insert pictures, change wrapping, resize, and edit alternative text. Saving preserves the picture markup and media.
+
+## Insert an image
+
+Check the bytes with `normalizeImageBytes`, then run `insertImage`. Import from `@docx-editor.dev/vue` in Vue.
+
+```ts
+import { normalizeImageBytes } from '@docx-editor.dev/react';
+
+const result = normalizeImageBytes(bytes);
+if (result.ok) {
+  await editor.executeImageCommand({
+    type: 'insertImage',
+    data: result.bytes,
+    mime: result.mime,
+    widthPoints: result.widthPoints,
+    heightPoints: result.heightPoints,
+  });
+}
+```
+
+`widthPoints` and `heightPoints` are maximums. An image that does not fit its cell, column, or page scales down proportionally. Read the committed size from `snapshot().image`.
+
+| Format | Insert | Display |
+| --- | --- | --- |
+| PNG, JPEG, GIF | Yes | Yes |
+| BMP, WebP, SVG | No | Yes, at the authored `wp:extent` |
+| TIFF, EMF, WMF | No | Rasterized when conversion succeeds, otherwise a labeled placeholder |
+| External `r:link` or `TargetMode="External"` | No | Placeholder; never loaded automatically |
+
+- If an inline drawing is selected, the new picture replaces it in one undo step. In suggesting mode, the drawing deletion and the new picture are tracked changes.
+- If a floating drawing is selected, the new picture goes in before its anchor. In suggesting mode, the editor refuses this insertion, also when the caret was placed at the anchor, and the toolbar shows the reason.
+- With the caret in text, the new picture goes in at the caret, also right after a picture, a shape, or an object. A selection that your code sets at a drawing's start, or right after it, selects that drawing, so the new picture goes in before it, as pasted content does. A picture cannot go in at the start of a field, right before a note reference, inside a field result, inside text in a table cell, or in a content control bound to data; the command refuses with a stable reason, and `canExecuteImageCommand` gives the same answer. A pasted image file at such a point shows the same reason.
+- EMF and WMF previews use at most 2,048 pixels per side. Saving preserves the original image bytes.
+- PDF export of EMF and WMF needs the drawing module. For more information, see [Advanced drawing rendering](/docs/2.x/pro/drawing).
+- To use your own image decoder, pass an `ImageDecodePort` through the `imageDecodePort` prop on `DocxEditor` or the adapter's root component.
+
+## Drop an image
+
+Drag a PNG, JPEG, or GIF file onto text in either adapter. The drop caret shows the insertion position. The drop caret follows the pointer without changing your selection. Dropping inserts at that position, including inside table cells.
+
+Open a header, footer, or note for editing before dropping into that region. Headers and footers accept drops only on the page where you opened them for editing. Page gaps, inactive regions, and protected content reject drops. Text boxes do not accept pointer drops.
+
+Only the first image file enters the document. Text takes precedence when a transfer also contains a text preview image. File controls and paste remain available when dragging is unavailable.
+
+Hold the pointer near the viewport edge to scroll while dragging. Scrolling stops when you move away or cancel. A short message explains blocked drops. The message distinguishes read-only documents, unsupported content, and positions outside editable text.
+
+### Move an inline image
+
+Use a mouse or pen to drag an inserted inline image onto editable text. You can also drag its selection frame. The drop caret shows the destination before you release the pointer. Each completed move is one undo step. Movement keeps the image data, dimensions, and alternative text.
+
+Move images within the active editing region. Protected images and tracked editing modes refuse movement. Images inside hyperlinks or tracked-change wrappers do not support dragging. Press **Escape** to cancel. A document change during the drag cancels the move.
+
+Inline charts and DrawingML diagrams move the same way. A chart with an alternate picture does not move.
+
+### Resize and move a DrawingML diagram
+
+Select a DrawingML diagram to resize it, drag it, change its wrapping, set alternative text, or delete it. Its content stays read-only, so crop, replace, rotate, and borders are unavailable.
+
+A resize writes the new frame size and scales the saved diagram drawing to match. Shapes scale on each axis. Text follows the smaller axis and rounds to whole points. The editor does not lay the diagram out again from its data. Each resize is one undo step and reaches collaboration peers.
+
+### Handle custom drop data
+
+Use the core editor from either adapter's `useDocxEditor` hook. In Vue, read its `.value`. Subscribe to `dragOver` and `drop` for your custom MIME type. Call the native event's `preventDefault()` synchronously to claim the event. The adapter then skips its default image insertion.
+
+Read transfer data before any asynchronous work. Pass the exact `position` object to `insertImage.at` after obtaining the image bytes. The following example uses your application's `readAssetImage` function to retrieve an image from an asset identifier. Your application supplies `showDropError` to display a refusal or loading error.
+
+```ts
+import type { EditorPointPosition } from '@docx-editor.dev/core/editor';
+
+const mime = 'application/x-document-asset';
+const stopDrag = editor.on('dragOver', ({ event, position }) => {
+  if (event.defaultPrevented || !position) return;
+  if (event.dataTransfer?.types.includes(mime)) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+});
+
+const stopDrop = editor.on('drop', ({ event, position }) => {
+  if (event.defaultPrevented) return;
+  if (!position || !event.dataTransfer?.types.includes(mime)) return;
+  event.preventDefault();
+  const id = event.dataTransfer.getData(mime);
+  void insertAsset(id, position).catch(showDropError);
+});
+
+async function insertAsset(id: string, position: EditorPointPosition) {
+  const bytes = await readAssetImage(id);
+  const image = normalizeImageBytes(bytes);
+  if (!image.ok) {
+    showDropError(image.reasonKey);
+    return;
+  }
+  const result = await editor.executeImageCommand({
+    type: 'insertImage',
+    data: image.bytes,
+    mime: image.mime,
+    widthPoints: image.widthPoints,
+    heightPoints: image.heightPoints,
+    at: position,
+  });
+  if (!result.ok) showDropError(result.reason);
+}
+
+// Call this function when your host component unmounts.
+function disposeAssetDrop() {
+  stopDrag();
+  stopDrop();
+}
+```
+
+`editor.positionAtPoint(clientX, clientY)` resolves browser client coordinates through the current zoom and scroll position. It returns a position in the active editing region, or `null` for a miss. The returned object contains `part`, `paragraphId`, and the UTF-16 `offset`.
+
+Positions retain the document revision that produced them. Keep the exact object; do not clone or serialize it. Image insertion refuses a stale position after document edits, reloads, or editing-region changes. Selection changes alone do not redirect the insertion. Report a refusal and ask the user to drop again.
+
+These methods control the browser host. They do not extend the Office.js document automation model.
+
+## Read and change an image
+
+Read the selected image from the editor state. In Vue, `useEditorState` returns a `ShallowRef`.
+
+```tsx
+import { useEditorState } from '@docx-editor.dev/react';
+
+const image = useEditorState((s) => s.image); // SelectedImageState | null
+```
+
+Outside a component, call `editor.getSelectedImage()` or read `editor.snapshot().image`. Both return the same `SelectedImageState`.
+
+| Field | Meaning |
+| --- | --- |
+| `widthEmu`, `heightEmu` | Extent in EMUs. For a text box that fits its text, `heightEmu` is the height that the page shows. |
+| `crop` | Crop inset per edge, in percent (0 to 100) |
+| `wrap` | Wrap target (see the next table) |
+| `position`, `rotationDegrees`, `locks`, `hidden` | Placement and lock state |
+| `title`, `description`, `hyperlink` | Alternative text and link |
+| `resourceStatus` | `pending`, `ready`, `unrenderable`, `external`, or `missing` |
+| `canResize`, `canMove` | False for locked or hidden drawings, rotated legacy VML text boxes, and viewing mode. `canMove` is also false for inline drawings. |
+| `canChangeWrap` | True for pictures, charts, diagrams, and DrawingML text boxes, shapes, lines, and groups. False for legacy VML shapes, move-locked drawings, and a shape selected inside a group. |
+| `canCrop` | True for pictures only |
+
+Check `canResize`, `canMove`, `canChangeWrap`, and `canCrop` before you offer the matching control.
+
+| `wrap` value                          | OOXML                                             |
+| ------------------------------------- | ------------------------------------------------- |
+| `inline`                              | `wp:inline`                                       |
+| `square`, `squareLeft`, `squareRight` | `wrapSquare` with `bothSides`, `left`, or `right` |
+| `tight`, `through`                    | `wrapTight`, `wrapThrough`                        |
+| `topAndBottom`                        | `wrapTopAndBottom`                                |
+| `behind`, `inFront`                   | `wrapNone` with `@behindDoc` `1` or `0`           |
+
+This example wraps text around the selected picture:
+
+```ts
+if (editor.can({ type: 'setImageWrapType', target: 'square' }).ok) {
+  editor.exec({ type: 'setImageWrapType', target: 'square' });
+}
+```
+
+| Command              | Effect                                                        |
+| -------------------- | ------------------------------------------------------------- |
+| `setImageWrapType`   | Changes the wrap target                                       |
+| `setImagePosition`   | Moves a floating drawing, in EMUs                             |
+| `setImageProperties` | Changes size, crop, alternative text, hyperlink, and border   |
+| `transformImage`     | Rotates or flips: `rotateCW`, `rotateCCW`, `flipH`, `flipV`   |
+| `replaceImage`       | Replaces the picture bytes through `executeImageCommand`      |
+| `deleteImage`        | Deletes the picture                                           |
+| `setShapeFill`       | Sets or removes the fill of a shape, text box, line, or group |
+| `setShapeOutline`    | Sets the outline visibility, color, and width in points       |
+
+`snapshot().image.shapeFormat` reads the selected shape's fill and outline, or `null` for a picture. Each shape command is one undo step. Each completed drag or resize gesture is one undo step. Alternative text reads `@descr`, then `@title`. A picture with neither is decorative.
+
+## Use the keyboard on a selected drawing
+
+The pages keep the keyboard while a drawing is selected. The selection frame takes the keys that act on the drawing itself. An inline drawing (`wp:inline`) holds one position in its paragraph, so the caret keys leave it:
+
+- **Left Arrow** puts the caret before an inline drawing, and **Right Arrow** puts it after. In a right-to-left paragraph, the keys follow the visual direction.
+- **Up Arrow** and **Down Arrow** move the caret from an inline drawing to the line above or below.
+- **Home**, **End**, and the word and line chords move the caret from an inline drawing as they do in text.
+- **Shift** with a caret key starts a text selection that includes the inline drawing.
+- On a floating drawing (`wp:anchor`), the arrow keys move the drawing by 1 point, or by 10 points with **Shift**.
+- **Alt** with an arrow key resizes the drawing.
+- **Delete** and **Backspace** delete the drawing.
+- A selected picture ignores a typed character, **Enter**, and text from an input method or a dead key. The picture stays selected, so the next key still acts on it. To type beside the picture, press an arrow key first.
+- Typed text on a selected text box goes after the text of the box. The caret stays in the box. **Enter** puts the caret after the text of the box and types nothing.
+- A read-only document ignores typed text.
+- **Tab** moves the keyboard to the selection frame, and from there to its resize handles.
+- On Windows and Linux, **Alt** with a letter is a shortcut and types nothing.
+
+Pasted text, a copied drawing, and a pasted image file replace an inline drawing that you selected with a click, or that code selected with `surface.selectDrawing`. A drawing that code selected with `setSelection`, or that an undo put the caret beside, stays, and the pasted content goes in before it.
+
+A picture that you insert or paste at such a drawing replaces it too. A drop at a drawing's position replaces it only when you selected that drawing.
+
+Chrome of your own can call `leaveDrawingByOverlayKey(editor, event)` from `@docx-editor.dev/core/editor` to give these keys to the text. For keys typed in the pages, ask `overlayTakesPageKeys(editor)` first: it is `true` only while the reader has a drawing selected as an object. Cancel the event when it returns `handled`. When it returns `composing`, the pages have the keyboard, so let the event continue. The browser composes there: a text box takes the composed text, and the pages drop it while a picture is selected.
+
+## Read and replace embedded objects
+
+An embedded object (`w:object`) shows a preview picture and holds data that another application reads. The editor shows the preview and never runs the data.
+
+List the objects in the body, headers, footers, and notes, or read one with the bytes of its parts:
+
+```ts
+const objects = editor.query({ type: 'embeddedObjects' }); // EmbeddedObjectInfo[]
+const object = editor.query({ type: 'embeddedObject', drawingNodeId: objects[0].drawingNodeId });
+// object.progId, object.widthPoints, object.preview?.bytes, object.data?.bytes
+```
+
+A click on an object selects it. Read the selected object from `snapshot().embeddedObject`, or with `useEditorState((s) => s.embeddedObject)`. The `embeddedObject` query without `drawingNodeId` also reads the selected object.
+
+| Field | Meaning |
+| --- | --- |
+| `form` | `vml` for a VML preview shape, `drawingml` for a `w:drawing` preview |
+| `progId`, `type`, `drawAspect` | The owning application, `embed` or `link`, and `content` or `icon` |
+| `title`, `description` | The preview title and the alternative text, each cut to 256 UTF-16 code units |
+| `widthPoints`, `heightPoints` | The displayed size |
+| `originalWidthPoints`, `originalHeightPoints` | The original size (`w:dxaOrig`, `w:dyaOrig`) |
+| `preview`, `data` | The content type and size of each part. `data` is `null` for a linked object. |
+| `dataStorage` | `compound` for an OLE compound file, `package` for a ZIP package, `null` for a linked object |
+| `revision` | `insert`, `delete`, `moveFrom`, or `moveTo` inside a tracked change |
+| `replaceable`, `reason`, `reasonDetail` | Whether `replaceEmbeddedObject` can write the object in the current editing mode, and why not: `linked`, `locked`, or `unsupported`, with a cause such as `bound`, `field-result`, `crowded`, `move-source`, or `move-destination` |
+
+Everything that the queries return comes from the file, so treat it as untrusted: never run the data bytes, and never render `progId`, `title`, or `description` as HTML. The listing walks at most 2,000,000 nodes in each story part, so a larger story can list fewer objects than it holds.
+
+Replace the preview and the data of one object through `executeImageCommand`. The object keeps its place and its size, unless you give both `widthPoints` and `heightPoints`. The replacement is one undo step and can join a history group:
+
+```ts
+const group = editor.beginHistoryGroup();
+try {
+  const result = await editor.executeImageCommand(
+    {
+      type: 'replaceEmbeddedObject',
+      drawingNodeId,
+      preview: { data: pngBytes, mime: 'image/png' }, // PNG, JPEG, GIF, BMP, or WebP
+      data: oleBytes, // the same storage as the current data, at most 64 MiB
+      progId: 'Package',
+    },
+    { historyGroup: group }
+  );
+} finally {
+  group.end();
+}
+```
+
+- The preview is a PNG, JPEG, GIF, BMP, or WebP picture. Convert a vector preview, such as EMF, before you replace the object.
+- The new data has the object's `dataStorage`: an OLE compound file for `compound`, a ZIP package for `package`. A package keeps its content type, so a new `progId` must name an application that opens that content type.
+- In suggesting mode, the replacement is a tracked deletion of the old object and a tracked insertion of the new one, right after it. Accept keeps the new object, and reject brings back the old one. The new object stays in the old one's hyperlink or content control, and beside the same shapes, pictures, and objects. It never moves into a following hyperlink, content control, or field. A replacement of your own pending suggestion replaces it in place, and a replacement inside another author's pending suggestion goes in at the old object's position.
+- The old preview and data parts are removed when nothing else references them. In a very large header, footer, or story, where the editor cannot check every reference, the old parts stay in the saved file. If the editing mode changes while the preview is checked, the command is refused as stale and nothing changes. A suggested replacement of your own pending suggestion drops the parts of that suggestion. After you accept or reject a suggested replacement, the parts of the object that left the document stay in the saved file.
+- A linked object refuses with `unsupported`. Its external target is never read or changed.
+- An object or picture inside a content control that locks its content refuses with `locked`. In suggesting mode, a picture content control refuses a replacement with `unsupported`, because it holds one picture.
+- Suggesting mode refuses to replace a `w:object` that holds only a DrawingML preview (`w:drawing` with `w:objectEmbed`), because a tracked deletion and insertion need a position in the text, and that object has none. Replace it in editing mode. An `mc:AlternateContent` object with a VML branch has a position, so suggesting mode replaces it, also when it reports `form: 'drawingml'`.
+- Suggesting mode refuses to replace an object or a picture in a field (between `w:fldChar` `begin` and `end`, also when the field spans paragraphs, or in a `w:fldSimple`), because the field owns its instruction and its result. Replace it in editing mode.
+- The original size (`w:dxaOrig`, `w:dyaOrig`) stays unless you give both `originalWidthPoints` and `originalHeightPoints`. An object in a `w:pict` has no original size, so it refuses them with `invalidArgs`. Each side of a size is 0.05 points (one twip) to 1584 points.
+- An object whose markup is too large or too deeply nested to rewrite reports `replaceable: false` and refuses with `unsupported`.
+- An object in a tracked deletion, or the source of a tracked move (`w:moveFrom`), refuses with `unsupported` in both modes. Accepting the move keeps the destination, so a replaced source would be lost. In suggesting mode, a picture or an object in a tracked move destination (`w:moveTo`) refuses with `unsupported`; replace it in editing mode.
+- An object or picture in a content control bound to data (`w:dataBinding`) refuses with `bound` in both modes, because the data owns that content.
+- Suggesting mode refuses to replace an object whose markup names an external or missing part other than its preview and data, such as a linked picture, because the proposed copy would name it too. Replace it in editing mode, which keeps the link.
+- Suggesting mode refuses to replace a picture or an object in a paragraph that holds more than 128 pictures and objects, or so much content that checking each object would take too long. Replace it in editing mode.
+- Refusals have stable codes and reasons: `locked` for viewing, locked content, or input composition; `notFound` when the target, the document (`stale package revision`), or the editing mode changed; `invalidArgs` for invalid arguments; `unsupported` for a replacement the object or its position cannot take. A suggesting-mode refusal has the diagnostic code `edit.tracked-image-replace-unsupported`.
+- `replaceable` uses the same checks as `canExecuteImageCommand`, so the two agree for valid arguments. Branch on `reasonDetail` to offer the next step, and show the command's reason with `localizeDisabledReason` from `@docx-editor.dev/i18n`:
+
+```ts
+import { createT, en, localizeDisabledReason } from '@docx-editor.dev/i18n';
+
+const t = createT(en);
+// Causes that only suggesting mode refuses: a person can replace the object in editing mode.
+const EDITING_MODE_ONLY = new Set([
+  'field-result',
+  'no-position',
+  'picture-control',
+  'unresolved-part',
+  'crowded',
+  'move-destination',
+]);
+const [object] = editor.query({ type: 'embeddedObjects' });
+if (object && !object.replaceable) {
+  const check = editor.canExecuteImageCommand({
+    type: 'replaceEmbeddedObject',
+    drawingNodeId: object.drawingNodeId,
+    preview: { data: pngBytes, mime: 'image/png' },
+    data: oleBytes,
+  });
+  const message = check.ok ? null : localizeDisabledReason(check.reason, t);
+  if (object.reasonDetail && EDITING_MODE_ONLY.has(object.reasonDetail)) {
+    // Offer to replace it in editing mode.
+  }
+}
+```
+
+- In a collaboration session, the new parts and the new markup reach every participant.
+
+## Format a shape
+
+The **Format shape** pane sets the fill and outline of the selected shape, text box, line, or group. Open it with **Format shape** on the toolbar or in the context menu. A double-click on a text box still edits its text.
+
+The pane lives in `DocxEditor.SidePanel`, which shows it while a shape is selected and shows the Chart pane while a chart is selected. Use `DocxEditor.ShapePane` to place the pane in your own layout. Vue uses `DocxEditorSidePanel` and `DocxEditorShapePane`.
+
+- **Fill**: No fill, theme colors with tints and shades, standard colors, a hex color, and transparency in percent.
+- **Outline**: No line, the same colors, a hex color, a width from 0.25 to 6 points or any typed width, and a dash type.
+
+Each field is also a part that you can place in your own toolbar, popover, or drawer. For more information, see [Place shape and chart controls](/docs/2.x/guides/object-controls).
+
+Each change is one undo step. A gradient, pattern, or picture fill shows by name; a picked color or No fill replaces it. A theme color saves as a theme reference with its tint or shade, so it follows a theme change. A hex color saves as RGB and never shows as a theme color.
+
+A shape, line, or group also takes a text wrap, as a picture does. Use **Wrap text** on the toolbar, the `image.wrap` slot, or `setImageWrapType`.
+
+A shape, line, or group resizes as a text box does. Drag a handle, or set a size in **Image properties** or with `setImageProperties`:
+
+```ts
+editor.exec({ type: 'setImageProperties', widthEmu: 2540000, heightEmu: 1270000 });
+```
+
+- A corner handle resizes freely. Hold Shift to keep the aspect ratio.
+- A straight line keeps its flat axis, so it keeps its direction.
+- A group scales its members with it.
+- The new size is saved to the frame, to the shape's own geometry, and to its legacy VML copy when the file has one.
+- A turned shape, or a shape with a resize lock, offers no handles, and `getSelectedImage().canResize` is `false`.
+- Each resize is one undo step and reaches every participant in a collaboration session.
+
+In a group, the first press selects the group and a fill applies to every shape in it. A second press selects the shape under the pointer, and the pane then edits that shape alone. Press Escape to select the group again. A shape inside a group does not move, resize, or delete on its own, and it takes its wrap and alt text from the group. Only a pointer selects a shape inside a group; the keyboard selects the group. The selection is local to each editor in a collaboration session.
+
+From code, pass a theme color as an object: `editor.exec({ type: 'setShapeFill', color: { theme: 'accent1', shift: 40 } })` sets Accent 1, Lighter 40%. A negative `shift` is darker.
+
+To build your own pane, use `useSelectedShape`. Its `edit` method takes the same checked changes as the packaged pane:
+
+```tsx
+function OutlineButton() {
+  const shape = useSelectedShape();
+  return (
+    <button
+      disabled={!shape.canEditOutline}
+      title={shape.outlineDisabledReason ?? undefined}
+      onClick={() => shape.edit({ type: 'outlineWidth', text: '3' })}
+    >
+      3 pt outline
+    </button>
+  );
+}
+```
+
+`shape.execute` runs `setShapeFill` or `setShapeOutline` on the shape that the hook shows. A refused change returns its reason; nothing is applied.
+
+## Configure image controls
+
+Both adapters export the same parts. The `image` toolbar group appears when a picture is selected.
+
+| Slot | Component or hook |
+| --- | --- |
+| `image.insert` | `ImageInsertProvider`, `ImageInsertTrigger` |
+| `image.wrap` | `ImageWrap`, `useEditorValueCommand('image.wrap')` |
+| `image.altText` | `ImageAltText` |
+| `image.properties` | `ImagePropertiesTrigger`, `DocxEditorImagePropertiesDialog` |
+| `image.formatShape` | `DocxEditorSidePanel`, `DocxEditorShapePane`, `useSelectedShape` |
+| `shape.*` | `DocxEditor.ShapeFill`, `DocxEditor.ShapeOutlineDash`, and the other shape parts, `useObjectControl` |
+
+The packaged **Insert** menu has an **Image** row. Hide or move it through `DocxEditor.Menu.ImageInsert`. For layout and overrides, see [Toolbar customization](/docs/2.x/guides/toolbar) and [Customize popups](/docs/2.x/guides/customize-dialogs).
+
+## Edit text boxes
+
+Run `insertTextBox` with the caret in a body paragraph. The editor adds an empty rectangular box and places the caret in it.
+
+```ts
+if (editor.can({ type: 'insertTextBox' }).ok) {
+  editor.exec({ type: 'insertTextBox' });
+}
+```
+
+The toolbar slot is `insert.textBox`. Insertion in tables, headers, and footers is unavailable.
+
+- Click a body text box to edit it. Drag the frame to move an anchored box, or drag its handles to resize. An inline box resizes but moves only with its line.
+- **Wrap text** on the toolbar sets how body text flows around a text box, for example **Behind Text** or **In Front of Text**. The `image.wrap` slot and `setImageWrapType` take the same targets as for a picture.
+- A box with **Resize shape to fit text** (`a:spAutoFit`) takes the height of its text. A resize that changes its height writes `a:noAutofit`, so the box keeps the new height. A resize that changes only the width keeps the fit.
+- Double-click a header or footer text box to open the header or footer with the caret in the box. Press **Escape** once to select the box and twice to close the header or footer.
+- Pasting into a text box inserts plain text. Table insertion is unavailable inside a text box.
+- Rotated or vertical text, and boxes that hold a table, take no caret. Clicking selects the box and its frame states the reason.
+- Rotated legacy VML boxes, and boxes sized as a percentage of the page or margin, cannot move or resize.
+- **Find** and `useDocumentSearch` search text boxes in the body, headers, and footers, not in notes.
+
+## Custom unsupported-content components
+
+Register a component to replace the placeholder for unsupported content, a drawing, or an equation. Match on the OOXML namespace and element name.
+
+<FrameworkTabs>
+<Framework value="react">
+
+```tsx
+<DocxEditor document={bytes}>
+  <DocxEditor.UnsupportedElement
+    match={(element) => element.namespaceUri === 'urn:my-widgets'}
+    layout={{ width: 180, height: 48 }}
+  >
+    {({ element }) => <MyUnsupportedContent element={element} />}
+  </DocxEditor.UnsupportedElement>
+</DocxEditor>
+```
+
+</Framework>
+<Framework value="vue">
+
+```vue
+<DocxEditor :document="bytes">
+  <DocxEditor.UnsupportedElement
+    :match="(element) => element.namespaceUri === 'urn:my-widgets'"
+    :layout="{ width: 180, height: 48 }"
+  >
+    <template #default="{ element }">
+      <MyUnsupportedContent :element="element" />
+    </template>
+  </DocxEditor.UnsupportedElement>
+</DocxEditor>
+```
+
+</Framework>
+</FrameworkTabs>
+
+| Prop | Description |
+| --- | --- |
+| `match` | Selects elements. Omit it for a catch-all. The first mounted matching declaration wins. Prop updates keep its priority; a remounted declaration moves last. |
+| `layout` | Width and height in points for opaque content: finite, positive, and at most 100,000. Defaults: 120 × 24 inline, 240 × 96 block. Drawing and equation placeholders keep their own size. |
+| `includePartial` | Also matches partially rendered drawings. Default `false`. |
+
+The `UnsupportedElement` record has these fields:
+
+| Field | Description |
+| --- | --- |
+| `nodeId`, `ownerPartName` | Element identity and its document part. For `mc:AlternateContent`, `nodeId` is the drawing. |
+| `namespaceUri`, `localName` | OOXML element name. For `mc:AlternateContent`, the wrapper, which is also `source`. |
+| `source` | Read-only canonical source, not an XML string. Treat its values as untrusted. `null` when a standalone painter has no source lookup. |
+| `placement` | `inline` or `block` |
+| `label` | Text of the built-in placeholder |
+| `drawing`, `equation` | Optional engine metadata, such as `support`, `drawingIssues`, `graphicKind`, and `drawing.chart` |
+| `bounds` | Optional box after layout |
+
+- To keep the built-in placeholder, return empty content from the render function or slot itself: `null`, `false`, an empty fragment, or whitespace. The editor does not try the next declaration.
+- A returned component that later renders `null` still replaces the placeholder, with an empty box.
+- Components can unmount when their page leaves the viewport. Keep durable state in your application.
+- Custom components do not change the saved DOCX or PDF export.
+- The component slot stops keyboard, clipboard, context-menu, and drop events from reaching the editor.
+- Properties, metadata, and the internal content of a drawing, equation, or field are never separate replacement targets.
+- To match chart and DrawingML diagram placeholders, see [Replace a placeholder](/docs/2.x/pro/drawing#replace-a-placeholder). That recipe works without the EigenPal Pro License.
+
+### Replace a partially rendered drawing
+
+Set `includePartial` to show your own preview for drawings that render without some features. Shapes with editable text, fully supported drawings, hidden drawings, and drawings without a layout position stay excluded.
+
+```tsx
+<DocxEditor document={bytes}>
+  <DocxEditor.UnsupportedElement includePartial match={(element) => !!element.drawing}>
+    {({ element }) => <DrawingPreview element={element} />}
+  </DocxEditor.UnsupportedElement>
+</DocxEditor>
+```
+
+In Vue, set `:include-partial="true"`. Size the preview to `element.bounds`. A click on the preview selects the drawing.
+
+### Preview with your rendering service
+
+Call `drawingPreviewDocx()` to create a DOCX that holds one drawing, including unsaved edits. Send it to your own renderer.
+
+```ts
+import { drawingPreviewDocx } from '@docx-editor.dev/core/editor';
+
+const result = drawingPreviewDocx(editor, element);
+if (result.ok) {
+  // Send result.docx, result.pageFitsDrawing, and element.bounds to your renderer.
+}
+```
+
+The editor never uploads documents or calls a rendering service. On a server, use `inspectDrawingSupport()` and `createDrawingPreviewPackage()` from `@docx-editor.dev/core/store`.
+
+| Failure `reason`    | Cause                                 |
+| ------------------- | ------------------------------------- |
+| `drawing-not-found` | The drawing is not in the package     |
+| `too-many-parts`    | More than 64 copied parts, by default |
+| `too-large`         | More than 64 MiB, by default          |
+
+- Use the `limits` argument to change the defaults. The preview excludes external relationships, embedded objects, macros, and templates.
+- If `pageFitsDrawing` is `true`, use the first page. Otherwise crop from `(0, 0)` to `bounds.width * dpi / 72` by `bounds.height * dpi / 72`. Without `bounds`, trim the white space around the drawing.
+- Run the renderer without network access and with time and memory limits. Treat the DOCX and returned images as untrusted.
+- Show returned images through an image element. Never insert returned SVG or HTML strings into the page.
+- Cache previews outside the component, for example in a `WeakMap` keyed by `element.source`. Cancel stale requests. Invalidate previews when your application changes related chart data, diagram data, or themes.
+- `drawingPreviewDocx()` is synchronous. Call it in an effect or event handler, and queue large batches.
+- `inspectDrawingSupport()` covers body, header, footer, footnote, and endnote drawings. If `report.complete` is `false`, the inventory is incomplete. It skips chart data, diagram data, inherited theme effects, and image bytes, so an empty issue list does not prove full support.
+- Pass an inspection entry with the same package object to `createDrawingPreviewPackage()`. Node IDs do not persist in saved XML.
+
+## Copy and paste a drawing
+
+To copy a picture, shape, line, text box, or group, select it and press Ctrl+C (Command+C on macOS). You can also use **Copy** or **Cut** in the context menu. Paste places the copy at the caret. A floating copy is selected, so you can move it immediately. After an inline copy, the caret stays after it, so you can continue typing.
+
+- The copy keeps its size, formatting, text, and position settings. A copy positioned relative to the page lands on top of the original.
+- If an inline drawing is selected when you paste, the copy replaces it. If a floating drawing is selected, the copy goes in before its anchor, in the same paragraph, and the selected drawing stays.
+- Each copy gets its own drawing ID and legacy shape ID. Copies made by several collaborators stay distinct.
+- Undo reverts a paste or a cut. In a collaboration session, undo also reverts your edits made in the same few seconds. In suggesting mode, the paste and the cut become tracked changes.
+- The clipboard HTML and plain text hold the text of a text box, or the picture.
+- The context menu **Paste** reads the clipboard, and the browser can refuse that read. Then **Paste** uses the editor's last copy or cut, if the window kept focus since that copy and no other copy ran in the page. Otherwise **Paste** shows the browser's reason. Keyboard paste always reads the clipboard. For more information, see [Your own Paste control](#your-own-paste-control).
+
+The editor refuses to copy a drawing in a header, footer, or note. It also refuses a shape that is selected inside a group, a text box linked to another, a drawing that names a part other than an image, and a picture too large for the clipboard. A copied drawing pastes only at a caret in the body text. Each refusal reports a translated reason. A selected chart copies through its own clipboard. For more information, see [Charts](/docs/2.x/guides/charts).
+
+### Paste while a drawing is selected
+
+If a drawing is selected when you paste, the paste goes where the drawing is in the text:
+
+- An inline drawing (`wp:inline`) holds one position in its paragraph, as a character does. A copied drawing replaces it, as pasted content replaces selected text. One undo step restores it.
+- On a floating drawing (`wp:anchor`), a copied drawing goes in before the anchor, in the same paragraph, and the selected drawing stays.
+- An image file goes in as an inline picture. It replaces a selected inline drawing, and goes in before the anchor of a floating one, which stays.
+- If the selected drawing is a picture, chart, line, group, or drawing canvas, text and formatted content replace an inline one, and go in before the anchor of a floating one. The caret shows after the pasted text.
+- If the selected drawing is a text box or a shape with text, pasted text replaces the text inside it. A line break or a tab alone also replaces it. The caret stays in the text box after the pasted text. Formatted content pastes as plain text there.
+- A text box takes only text. If the pasted content holds a picture and text, the editor refuses it. Use **Paste without formatting** to paste the text alone. Content that holds only a picture goes in before the anchor.
+- The editor refuses to paste text into a shape that has no text body, a linked text box, a text box whose text it cannot edit in place, or a shape selected inside a group. The editor does not add a text body to a shape that has none. Each refusal reports a translated reason, and the document does not change.
+- The **Paste** context menu item stays available while a drawing is selected, because a copied drawing can still go in before the anchor. The paste refuses after the clipboard read if its content has no place.
+- The shipped React and Vue adapters show each refused copy, cut, or paste of a drawing in a dialog, with its translated reason. A keyboard shortcut and a context menu item show the same dialog, once for each refused action. The reason is also in `editor.snapshot().lastRejection`.
+- A refused image file paste shows its reason in the same dialog. It reports the refusal through diagnostics, not through `lastRejection`.
+- To replace or hide the dialog, set `popups.imageInsertError`. A clipboard refusal passes a `title` that names the action. For more information, see [Customize dialogs](/docs/2.x/guides/customize-dialogs).
+- The editor reads the image file before it inserts the picture. If another participant edits the document during the read, the paste refuses and asks you to insert the image again.
+- Text pasted on a drawing in a header, a footer, or a table cell follows these rules. A copied drawing pastes only at a caret in the body text, so the editor refuses it in a header or footer.
+- In suggesting mode, each paste becomes a tracked change. This includes pasted content that holds a picture. The toolbar picture insert and a pasted picture file use the picture insert command. That command proposes the replacement of a selected inline drawing. It refuses while a floating drawing is selected, so a pasted image file refuses there, and the shipped adapters disable the toolbar picture insert.
+
+If you build your own selection overlay and it takes focus, pass its `copy`, `cut`, and `paste` events to the editor:
+
+```ts
+import { forwardClipboardEvents } from '@docx-editor.dev/core/editor';
+
+// Call the returned function when the overlay unmounts.
+const stopForwarding = forwardClipboardEvents(overlay, editor);
+```
+
+### Your own Paste control
+
+A Paste button or menu item must read the clipboard in the click handler. Use `readClipboardForPaste()` for this read. If the browser refuses the read, the function returns the editor's last copy or cut, while that copy is still the clipboard content. Otherwise it throws the browser's error. Use `hasEditorClipboardCopy()` to keep the control enabled after a refused read.
+
+```ts
+import { hasEditorClipboardCopy, readClipboardForPaste } from '@docx-editor.dev/core/editor';
+
+async function paste(viewport: HTMLElement): Promise<void> {
+  const { text, html } = await readClipboardForPaste(viewport);
+  if (text || html) editor.exec({ type: 'paste', text, ...(html ? { html } : {}) });
+}
+```
+
+The editor forgets its copy when the window loses focus or the page runs another copy. It cannot see other clipboard writes while the window keeps focus. To write text from your own controls, use `writeTextToClipboard()`, so the editor remembers that text instead.
+
+## Limits
+
+- External images never load automatically. Open, layout, paint, and save make no network request. Only an explicit user action embeds an external target.
+- Embedded image bytes pass signature checks and size limits before decoding. SVG paints in a static image mode: its scripts never run and its external references never load.
+- Drawing hyperlinks (`a:hlinkClick`) need an explicit gesture and pass through `sanitizeHref`.
+- With tracking on, image insertion and deletion record tracked changes. Property edits (size, position, wrap, crop, alt text, and links) apply directly, because they have no tracked form. Replacing a picture records a tracked deletion of the old picture and a tracked insertion of the new one. A picture content control or a field result replaces its picture only with tracking off, and refuses with `unsupported` in suggesting mode.
+- PDF export does not apply brightness, contrast, grayscale, or black-and-white adjustments.
+- Picture commands do not address members of a shape group.
+- Copy and cut refuse a text selection that contains a chart or an embedded object.
+- Charts, DrawingML diagrams without a saved drawing, and drawing effects need the drawing module. Core renders saved diagram drawings. For the module, see [Advanced drawing rendering](/docs/2.x/pro/drawing).
+- Wrap geometry, VML previews, shape groups, and alternative content follow the rules in [DOCX feature support](/docs/2.x/docx-fidelity).
+
+## See also
+
+- [Toolbar customization](/docs/2.x/guides/toolbar)
+- [Advanced drawing rendering](/docs/2.x/pro/drawing)
+- [DOCX feature support](/docs/2.x/docx-fidelity)

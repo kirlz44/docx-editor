@@ -1,0 +1,306 @@
+// Guarded image mutation commits for the paginated surface (task 13 fix round 1).
+//
+// Routes drawing tree ops and package image intents through the same applyOps / commit path
+// as keystrokes — viewing refusal, suggesting attribution, and layout/paint refresh.
+
+import type { TreeApplyResult, TreeDocxSessionView } from '@docx-editor.dev/core/binding';
+import type { SemanticSelection } from '@docx-editor.dev/core/layout';
+import type { StoryScope } from '@docx-editor.dev/core/store';
+import type { ImageDecodePort, SupportedImageMime } from '../store/package/image-resources.ts';
+import { scopedInsertImageRefusal } from '../store/store/insert-image-scope.ts';
+import {
+  type InsertImageInput,
+  type ApplyImagePropertiesInput,
+  type ImageIntentResult,
+} from '../store/store/tree-package-images.ts';
+import type { DrawingTreeDocOp } from '../store/store/tree-op-types.ts';
+import type { SurfaceEditingMode } from './paginated-surface-contract.ts';
+import { resizesDiagram } from '../store/store/tree-package-diagram-frame.ts';
+import { partOfNodeId } from './surface-scope.ts';
+import { currentFieldResultsMode } from '../store/package/field-result-mode.ts';
+import {
+  createEmbeddedObjectOps,
+  type SurfaceEmbeddedObjectOps,
+} from './surface-embedded-object-ops.ts';
+
+/**
+ * What a host may set on a surface image insert.
+ *
+ * The decode port and the collaboration actor are the SURFACE's to supply. An actor a host
+ * could pass would be a second identity for the same mint, which is the thing actor-scoped
+ * allocation exists to prevent.
+ */
+export type SurfaceInsertImageInput = Omit<InsertImageInput, 'decodePort' | 'actorId'>;
+
+/** Where a surface image insert goes, for its dry run. @internal */
+export type SurfaceInsertImagePoint = Pick<
+  InsertImageInput,
+  'paragraphId' | 'offset' | 'replaceDrawingNodeId'
+>;
+
+const VIEWING_REFUSAL = 'the document is open for viewing';
+/**
+ * A fixed date for the insert dry run. The date can decide where a tracked insert goes next to
+ * the author's own recent suggestion, but not whether it applies.
+ */
+const DRY_RUN_DATE = '2000-01-01T00:00:00Z';
+const SUGGESTING_IMAGE_REFUSAL = 'image changes are not supported in suggesting mode';
+const TRACKED_AUTHOR_REFUSAL = 'tracked changes need a non-empty author';
+
+export function createImageOps(deps: {
+  session: TreeDocxSessionView;
+  applyOps: (
+    ops: readonly DrawingTreeDocOp[],
+    before?: { paragraphId: string; start: number; end: number } | null,
+    after?: { paragraphId: string; start: number; end: number } | null
+  ) => TreeApplyResult;
+  commit: (
+    run: () => TreeApplyResult | boolean,
+    selectionAfter?: () => SemanticSelection | null,
+    options?: { readonly selectsDrawing?: boolean }
+  ) => void;
+  storyScope: () => StoryScope;
+  outsidePromptAt?: (paragraphId: string, offset: number) => boolean;
+  selectionMark: () => { paragraphId: string; start: number; end: number } | null;
+  editingMode: () => SurfaceEditingMode;
+  author: () => string | undefined;
+  trackedDate: () => string;
+  decodePort: () => ImageDecodePort;
+  /**
+   * The collaboration actor, or undefined when none is attached.
+   *
+   * Handed DOWN as a value rather than bound around the call: both image entries await a
+   * decode before they mint, and `runWithTransactionActor` is ambient and synchronous, so a
+   * wrap here would be unbound by the time `wp:docPr/@id` is taken.
+   */
+  actorId: () => string | undefined;
+  /** The history group of the command in flight, for the embedded object lanes. */
+  historyGroup?: () => import('../store/store/history-group.ts').HistoryGroup | undefined;
+  /** Run a write in the editor's field-result mode, which an await leaves behind. */
+  inFieldScope?: <T>(run: () => T) => T;
+  /** Open the undo selection entry of a write; the returned call closes it. */
+  beginSelectionHistory?: () => () => void;
+  /** The current selection. */
+  selection?: () => SemanticSelection;
+  /**
+   * Place the selection after a committed picture insert, given the selection the insert
+   * started from. It runs before the undo selection entry closes, so redo returns to it.
+   */
+  afterInsert?: (
+    result: ImageIntentResult,
+    input: SurfaceInsertImageInput,
+    started: SemanticSelection
+  ) => void;
+}): SurfaceEmbeddedObjectOps & {
+  applyDrawingOps: (ops: readonly DrawingTreeDocOp[]) => TreeApplyResult;
+  applyImageProperties: (input: ApplyImagePropertiesInput) => ImageIntentResult;
+  deleteImage: (drawingNodeId: string) => ImageIntentResult;
+  insertImage: (input: SurfaceInsertImageInput) => Promise<ImageIntentResult>;
+  insertImageRefusal: (input: SurfaceInsertImagePoint) => string | null;
+  replaceImage: (
+    drawingNodeId: string,
+    bytes: Uint8Array,
+    mime: SupportedImageMime,
+    options: {
+      readonly expectedPackageRevision: number;
+      readonly commitGuard?: () => boolean;
+    }
+  ) => Promise<ImageIntentResult>;
+} {
+  let lastDryRun: { part: object; key: string; result: string | null } | null = null;
+  function refuseViewing(): TreeApplyResult {
+    return {
+      committed: false,
+      rejected: true,
+      opCount: 0,
+      reason: VIEWING_REFUSAL,
+    };
+  }
+
+  return {
+    ...createEmbeddedObjectOps({
+      ...deps,
+      historyGroup: deps.historyGroup ?? (() => undefined),
+      inFieldScope: deps.inFieldScope ?? ((run) => run()),
+    }),
+    applyDrawingOps(ops) {
+      if (deps.editingMode() === 'view') return refuseViewing();
+      // Suggesting applies drawing geometry (size, position, wrap, crop, alt text) directly:
+      // OOXML has no tracked form for a drawing's properties, so they are never proposals.
+      const mark = deps.selectionMark();
+      // Through `commit`, not `applyOps` alone: the commit tail is what publishes layout and
+      // paint synchronously. Applied bare, the resize reached the screen through the
+      // scheduler's timer task — after the host's `change` handlers had already read the
+      // superseded geometry — so the selection overlay kept the drawing's old frame.
+      let result: TreeApplyResult = { committed: false, rejected: true, opCount: 0 };
+      // A diagram resize also rescales the diagram's saved drawing part, in the same unit.
+      const first = ops.find((op) => 'drawingNodeId' in op);
+      const part =
+        first && 'drawingNodeId' in first
+          ? (partOfNodeId(deps.session, first.drawingNodeId) ?? deps.session.part())
+          : null;
+      if (part && resizesDiagram(part, ops)) {
+        deps.commit(() => {
+          const outcome = deps.session.applyDrawingFrameOps(deps.storyScope(), ops);
+          result = {
+            committed: outcome.ok,
+            rejected: !outcome.ok,
+            opCount: outcome.ok ? ops.length : 0,
+            ...(outcome.ok ? {} : { reason: outcome.detail ?? outcome.reason }),
+          };
+          return result;
+        });
+        return result;
+      }
+      deps.commit(() => {
+        result = deps.applyOps(ops, mark, mark);
+        return result;
+      });
+      return result;
+    },
+
+    applyImageProperties(input) {
+      if (deps.editingMode() === 'view') {
+        return { ok: false, reason: 'invalidArgs', detail: VIEWING_REFUSAL };
+      }
+      // Direct in suggesting too, for the same reason as `applyDrawingOps`.
+      let result: ImageIntentResult = { ok: false, reason: 'invalidArgs' };
+      deps.commit(() => {
+        result = deps.session.applyImageProperties(deps.storyScope(), input);
+        return {
+          committed: result.ok,
+          rejected: !result.ok,
+          opCount: result.ok ? 1 : 0,
+          ...(result.ok ? {} : { reason: result.detail ?? result.reason }),
+        };
+      });
+      return result;
+    },
+
+    deleteImage(drawingNodeId) {
+      if (deps.editingMode() === 'view') {
+        return { ok: false, reason: 'invalidArgs', detail: VIEWING_REFUSAL };
+      }
+      // Suggesting PROPOSES the deletion instead of performing it: the drawing's model unit
+      // goes into a `w:del` through the same tracked lane a struck word takes, so the page
+      // keeps the picture (dimmed, outlined, change-barred) and the review queue offers one
+      // Accept. Deleting it outright here would be a silent untracked edit in a mode whose
+      // whole promise is that nothing changes without a reviewable proposal.
+      const tracked = deps.editingMode() === 'suggest';
+      const author = deps.author();
+      if (tracked && (author === undefined || author === '')) {
+        return { ok: false, reason: 'invalidArgs', detail: TRACKED_AUTHOR_REFUSAL };
+      }
+      let result: ImageIntentResult = { ok: false, reason: 'invalidArgs' };
+      deps.commit(() => {
+        result = tracked
+          ? deps.session.deleteImageTracked(deps.storyScope(), drawingNodeId, {
+              author: author!,
+              date: deps.trackedDate(),
+            })
+          : deps.session.deleteImage(deps.storyScope(), drawingNodeId);
+        return {
+          committed: result.ok,
+          rejected: !result.ok,
+          opCount: result.ok ? 1 : 0,
+          ...(result.ok ? {} : { reason: result.detail ?? result.reason }),
+        };
+      });
+      return result;
+    },
+
+    insertImageRefusal(input) {
+      if (deps.editingMode() === 'view') return VIEWING_REFUSAL;
+      const tracked = deps.editingMode() === 'suggest';
+      const author = deps.author();
+      if (tracked && !author) return TRACKED_AUTHOR_REFUSAL;
+      const part = partOfNodeId(deps.session, input.paragraphId);
+      if (!part) return 'unknown-paragraph';
+      const bias = deps.outsidePromptAt?.(input.paragraphId, input.offset) ? 'left' : undefined;
+      // Parts are immutable, so the part, the point, the attribution, and the field-result mode
+      // name the answer: a toolbar that asks on every render runs one dry run per change.
+      const key = [
+        input.paragraphId,
+        input.offset,
+        input.replaceDrawingNodeId ?? '',
+        tracked ? author : '',
+        bias ?? '',
+        currentFieldResultsMode(),
+      ].join('\u0000');
+      if (lastDryRun?.part === part && lastDryRun.key === key) return lastDryRun.result;
+      // The same bias and attribution as `insertImage`, so the dry run answers what it will.
+      const result = scopedInsertImageRefusal(part, {
+        ...input,
+        ...(bias ? { bias } : {}),
+        ...(tracked ? { revision: { author: author!, date: DRY_RUN_DATE } } : {}),
+      });
+      lastDryRun = { part, key, result };
+      return result;
+    },
+
+    insertImage(input) {
+      if (deps.editingMode() === 'view') {
+        return Promise.resolve({ ok: false, reason: 'invalidArgs', detail: VIEWING_REFUSAL });
+      }
+      // Suggesting PROPOSES the picture: the inserted run goes into a `w:ins`, so the page
+      // paints it with the insertion cues and the review queue offers one Accept.
+      const tracked = deps.editingMode() === 'suggest';
+      const author = deps.author();
+      if (tracked && (author === undefined || author === '')) {
+        return Promise.resolve({
+          ok: false,
+          reason: 'invalidArgs',
+          detail: TRACKED_AUTHOR_REFUSAL,
+        });
+      }
+      const actorId = deps.actorId();
+      // Undo returns the selection to where the insert started, and redo to where it lands.
+      const finish = deps.beginSelectionHistory?.();
+      const started = deps.selection?.();
+      return deps.session
+        .insertImage(deps.storyScope(), {
+          ...input,
+          ...(deps.outsidePromptAt?.(input.paragraphId, input.offset)
+            ? { bias: 'left' as const }
+            : {}),
+          decodePort: deps.decodePort(),
+          ...(tracked ? { revision: { author: author!, date: deps.trackedDate() } } : {}),
+          ...(actorId ? { actorId } : {}),
+        })
+        .then((result) => {
+          try {
+            if (result.ok && started) deps.afterInsert?.(result, input, started);
+          } finally {
+            finish?.();
+          }
+          return result;
+        });
+    },
+
+    replaceImage(drawingNodeId, bytes, mime, options) {
+      if (deps.editingMode() === 'view') {
+        return Promise.resolve({ ok: false, reason: 'invalidArgs', detail: VIEWING_REFUSAL });
+      }
+      if (deps.editingMode() === 'suggest') {
+        return Promise.resolve({
+          ok: false,
+          reason: 'invalidArgs',
+          detail: SUGGESTING_IMAGE_REFUSAL,
+        });
+      }
+      const actorId = deps.actorId();
+      return deps.session.replaceImage(
+        deps.storyScope(),
+        drawingNodeId,
+        bytes,
+        mime,
+        deps.decodePort(),
+        {
+          ...options,
+          commitGuard: () => deps.editingMode() === 'edit' && options.commitGuard?.() !== false,
+          ...(actorId ? { actorId } : {}),
+        }
+      );
+    },
+  };
+}

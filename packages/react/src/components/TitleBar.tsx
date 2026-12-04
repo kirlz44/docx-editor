@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react';
 /**
- * TitleBar and sub-components for the Google Docs-style 2-level toolbar.
+ * TitleBar and sub-components for the 2-level toolbar.
  *
  * - TitleBar: two-row layout (row 1: logo + doc name + right actions, row 2: menu bar)
  * - Logo: renders custom logo content left-aligned
@@ -9,12 +10,76 @@
  */
 
 import React, { useCallback, Children, isValidElement } from 'react';
-import type { ReactNode } from 'react';
 import { MenuDropdown } from './ui/MenuDropdown';
 import type { MenuEntry } from './ui/MenuDropdown';
 import { TableGridInline } from './ui/TableGridInline';
+import { MaterialSymbol } from './ui/MaterialSymbol';
 import { useEditorToolbar } from './EditorToolbarContext';
 import type { FormattingAction } from './Toolbar';
+import { useTranslation } from '../i18n';
+import { openReportIssue } from './reportIssue';
+import { hostWindowOf } from '@docx-editor.dev/core/editor';
+
+// ============================================================================
+// BreakSubmenu — vertical list of break choices shown inside the Insert menu's
+// "Break" submenu panel. Styled to match the menu items in MenuDropdown.
+// ============================================================================
+
+interface BreakSubmenuItem {
+  icon: string;
+  label: string;
+  onClick?: () => void;
+}
+
+function BreakSubmenu({ items, closeMenu }: { items: BreakSubmenuItem[]; closeMenu: () => void }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 220 }}>
+      {items.map((item) => {
+        const disabled = !item.onClick;
+        return (
+          <button
+            key={item.label}
+            type="button"
+            disabled={disabled}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '6px 12px',
+              border: 'none',
+              background: 'transparent',
+              cursor: disabled ? 'default' : 'pointer',
+              fontSize: 13,
+              color: 'var(--doc-text)',
+              width: '100%',
+              textAlign: 'left',
+              whiteSpace: 'nowrap',
+              opacity: disabled ? 0.4 : 1,
+            }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              if (disabled) return;
+              item.onClick?.();
+              closeMenu();
+            }}
+            onMouseOver={(e) => {
+              if (!disabled) {
+                (e.currentTarget as HTMLButtonElement).style.backgroundColor =
+                  'var(--doc-bg-hover)';
+              }
+            }}
+            onMouseOut={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'transparent';
+            }}
+          >
+            <MaterialSymbol name={item.icon} size={18} />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 // ============================================================================
 // Default Doc Icon (shown when no Logo is provided)
@@ -43,6 +108,7 @@ export interface LogoProps {
   children: ReactNode;
 }
 
+/** @deprecated Use `<DocxEditor>` title slots instead. */
 export function Logo({ children }: LogoProps) {
   return <div className="flex items-center flex-shrink-0">{children}</div>;
 }
@@ -62,18 +128,16 @@ function stripExtension(name: string): string {
   return name.replace(/\.docx$/i, '');
 }
 
-export function DocumentName({
-  value,
-  onChange,
-  placeholder = 'Untitled',
-  editable = true,
-}: DocumentNameProps) {
-  const displayName = stripExtension(value);
+/** @deprecated Use `<DocxEditor>` document name slot instead. */
+export function DocumentName({ value, onChange, placeholder, editable = true }: DocumentNameProps) {
+  const { t } = useTranslation();
+  const resolvedPlaceholder = placeholder ?? t('titleBar.untitled');
+  const displayName = stripExtension(value) ?? '';
 
   if (!editable) {
     return (
-      <span className="text-base font-normal text-slate-800 px-2 py-0 min-w-[100px] max-w-[300px] truncate leading-tight">
-        {displayName || placeholder}
+      <span className="text-base font-normal text-foreground px-2 py-0 min-w-[100px] max-w-[300px] truncate leading-tight">
+        {displayName || resolvedPlaceholder}
       </span>
     );
   }
@@ -85,9 +149,9 @@ export function DocumentName({
         const raw = e.target.value;
         onChange?.(raw.endsWith('.docx') ? raw : raw + '.docx');
       }}
-      placeholder={placeholder}
-      className="text-base font-normal text-slate-800 bg-transparent border-0 outline-none px-2 py-0 rounded hover:bg-slate-50 focus:bg-white focus:ring-1 focus:ring-slate-300 min-w-[100px] max-w-[300px] truncate leading-tight"
-      aria-label="Document name"
+      placeholder={resolvedPlaceholder}
+      className="text-base font-normal text-foreground bg-transparent border-0 outline-none px-2 py-0 rounded hover:bg-muted focus:bg-doc-bg-input focus:ring-1 focus:ring-ring min-w-[100px] max-w-[300px] truncate leading-tight"
+      aria-label={t('titleBar.documentNameAriaLabel')}
     />
   );
 }
@@ -100,6 +164,7 @@ export interface TitleBarRightProps {
   children: ReactNode;
 }
 
+/** @deprecated Use `<DocxEditor>` title slots instead. */
 export function TitleBarRight({ children }: TitleBarRightProps) {
   return <div className="flex items-center gap-2 ml-auto flex-shrink-0">{children}</div>;
 }
@@ -108,19 +173,26 @@ export function TitleBarRight({ children }: TitleBarRightProps) {
 // MenuBar
 // ============================================================================
 
+/** @deprecated Use `DocxEditor.Menu` from the composition layer instead. */
 export function MenuBar() {
+  const { t } = useTranslation();
   const ctx = useEditorToolbar();
   const {
     disabled = false,
     onFormat,
     onPrint,
-    showPrintButton = true,
+    onOpen,
+    onSave,
     onPageSetup,
     onInsertImage,
     onInsertTable,
     showTableInsert = true,
+    showHelpMenu = true,
     onInsertPageBreak,
+    onInsertSectionBreakNextPage,
+    onInsertSectionBreakContinuous,
     onInsertTOC,
+    onWatermark,
     onRefocusEditor,
   } = ctx;
 
@@ -137,34 +209,64 @@ export function MenuBar() {
     (rows: number, columns: number) => {
       if (!disabled && onInsertTable) {
         onInsertTable(rows, columns);
-        requestAnimationFrame(() => onRefocusEditor?.());
+        hostWindowOf(ctx.editorRef?.current).requestAnimationFrame(() => onRefocusEditor?.());
       }
     },
-    [disabled, onInsertTable, onRefocusEditor]
+    [disabled, onInsertTable, onRefocusEditor, ctx.editorRef]
   );
 
-  const hasFileMenu = (showPrintButton && onPrint) || onPageSetup;
+  const hasPrintOrPageSetup = !!onPrint || !!onPageSetup;
+  const hasFileMenu = hasPrintOrPageSetup || onOpen || onSave;
 
   return (
-    <div className="flex items-center" role="menubar" aria-label="Menu bar">
+    <div className="flex items-center" role="menubar" aria-label={t('titleBar.menuBarAriaLabel')}>
       {/* File Menu */}
       {hasFileMenu && (
         <MenuDropdown
-          label="File"
+          label={t('toolbar.file')}
           disabled={disabled}
           items={[
-            ...(showPrintButton && onPrint
+            ...(onOpen
+              ? [
+                  {
+                    icon: 'file_upload',
+                    label: t('toolbar.open'),
+                    shortcut: t('toolbar.openShortcut'),
+                    onClick: onOpen,
+                  } as MenuEntry,
+                ]
+              : []),
+            ...(onSave
+              ? [
+                  {
+                    icon: 'file_download',
+                    label: t('toolbar.save'),
+                    shortcut: t('toolbar.saveShortcut'),
+                    onClick: onSave,
+                  } as MenuEntry,
+                ]
+              : []),
+            ...((onOpen || onSave) && hasPrintOrPageSetup
+              ? [{ type: 'separator' as const } as MenuEntry]
+              : []),
+            ...(onPrint
               ? [
                   {
                     icon: 'print',
-                    label: 'Print',
-                    shortcut: 'Ctrl+P',
+                    label: t('toolbar.print'),
+                    shortcut: t('toolbar.printShortcut'),
                     onClick: onPrint,
                   } as MenuEntry,
                 ]
               : []),
             ...(onPageSetup
-              ? [{ icon: 'settings', label: 'Page setup', onClick: onPageSetup } as MenuEntry]
+              ? [
+                  {
+                    icon: 'settings',
+                    label: t('toolbar.pageSetup'),
+                    onClick: onPageSetup,
+                  } as MenuEntry,
+                ]
               : []),
           ]}
         />
@@ -172,17 +274,17 @@ export function MenuBar() {
 
       {/* Format Menu */}
       <MenuDropdown
-        label="Format"
+        label={t('toolbar.format')}
         disabled={disabled}
         items={[
           {
             icon: 'format_textdirection_l_to_r',
-            label: 'Left-to-right text',
+            label: t('toolbar.leftToRight'),
             onClick: () => handleFormat('setLtr'),
           } as MenuEntry,
           {
             icon: 'format_textdirection_r_to_l',
-            label: 'Right-to-left text',
+            label: t('toolbar.rightToLeft'),
             onClick: () => handleFormat('setRtl'),
           } as MenuEntry,
         ]}
@@ -190,17 +292,17 @@ export function MenuBar() {
 
       {/* Insert Menu */}
       <MenuDropdown
-        label="Insert"
+        label={t('toolbar.insert')}
         disabled={disabled}
         items={[
           ...(onInsertImage
-            ? [{ icon: 'image', label: 'Image', onClick: onInsertImage } as MenuEntry]
+            ? [{ icon: 'image', label: t('toolbar.image'), onClick: onInsertImage } as MenuEntry]
             : []),
           ...(showTableInsert && onInsertTable
             ? [
                 {
                   icon: 'grid_on',
-                  label: 'Table',
+                  label: t('toolbar.table'),
                   submenuContent: (closeMenu: () => void) => (
                     <TableGridInline
                       onInsert={(rows: number, cols: number) => {
@@ -217,18 +319,61 @@ export function MenuBar() {
             : []),
           {
             icon: 'page_break',
-            label: 'Page break',
-            onClick: onInsertPageBreak,
-            disabled: !onInsertPageBreak,
-          },
+            label: t('toolbar.break'),
+            submenuContent: (closeMenu: () => void) => (
+              <BreakSubmenu
+                closeMenu={closeMenu}
+                items={[
+                  {
+                    icon: 'page_break',
+                    label: t('toolbar.pageBreak'),
+                    onClick: onInsertPageBreak,
+                  },
+                  {
+                    icon: 'horizontal_rule',
+                    label: t('toolbar.sectionBreakNextPage'),
+                    onClick: onInsertSectionBreakNextPage,
+                  },
+                  {
+                    icon: 'border_horizontal',
+                    label: t('toolbar.sectionBreakContinuous'),
+                    onClick: onInsertSectionBreakContinuous,
+                  },
+                ]}
+              />
+            ),
+          } as MenuEntry,
           {
             icon: 'format_list_numbered',
-            label: 'Table of contents',
+            label: t('toolbar.tableOfContents'),
             onClick: onInsertTOC,
             disabled: !onInsertTOC,
           },
+          ...(onWatermark
+            ? [
+                {
+                  icon: 'branding_watermark',
+                  label: t('toolbar.watermark'),
+                  onClick: onWatermark,
+                } as MenuEntry,
+              ]
+            : []),
         ]}
       />
+
+      {/* Help Menu */}
+      {showHelpMenu && (
+        <MenuDropdown
+          label={t('toolbar.help')}
+          disabled={disabled}
+          items={[
+            {
+              label: t('toolbar.reportIssue'),
+              onClick: () => openReportIssue(),
+            } as MenuEntry,
+          ]}
+        />
+      )}
     </div>
   );
 }
@@ -242,7 +387,7 @@ export interface TitleBarProps {
 }
 
 /**
- * TitleBar layout (Google Docs style):
+ * TitleBar layout:
  *
  *   ┌──────────┬────────────────────────────┬──────────────────┐
  *   │          │ Document Name              │                  │
@@ -253,6 +398,7 @@ export interface TitleBarProps {
  * Logo and TitleBarRight span full height. DocumentName + MenuBar
  * stack vertically in the center column.
  */
+/** @deprecated Use `<DocxEditor>` from the composition layer instead. */
 export function TitleBar({ children }: TitleBarProps) {
   let logoItem: ReactNode = null;
   let rightItem: ReactNode = null;
@@ -287,7 +433,7 @@ export function TitleBar({ children }: TitleBarProps) {
 
   return (
     <div
-      className="flex items-stretch bg-white pt-2 pb-1"
+      className="flex items-stretch bg-doc-surface pt-2 pb-1"
       onMouseDown={handleMouseDown}
       data-testid="title-bar"
     >

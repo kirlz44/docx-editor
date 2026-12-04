@@ -16,21 +16,25 @@ import {
   SelectValue,
 } from './Select';
 import { cn } from '../../lib/utils';
+import { useTranslation } from '../../i18n';
+import { getPrimaryFontFamily } from './fontPickerValue';
 
 // ============================================================================
 // TYPES
 // ============================================================================
 
-export interface FontOption {
-  name: string;
-  fontFamily: string;
-  category?: 'sans-serif' | 'serif' | 'monospace' | 'other';
-}
+export type { FontOption } from '../../lib/fontOptions';
+import type { FontOption } from '../../lib/fontOptions';
 
 export interface FontPickerProps {
   value?: string;
   onChange?: (fontFamily: string) => void;
   fonts?: FontOption[];
+  /**
+   * Fonts the loaded document references that the browser can render. Shown in
+   * a "Document fonts" group above the built-in list, deduped against `fonts`.
+   */
+  documentFonts?: readonly FontOption[];
   disabled?: boolean;
   className?: string;
   placeholder?: string;
@@ -68,29 +72,46 @@ export function FontPicker({
   value,
   onChange,
   fonts = DEFAULT_FONTS,
+  documentFonts,
   disabled = false,
   className,
   placeholder = 'Arial',
   width = 120,
   showPreview = true,
 }: FontPickerProps) {
+  const { t } = useTranslation();
+
+  // Document fonts shown above the built-in list, minus any the built-in list
+  // already covers (case-insensitive) so a font never appears twice.
+  const docFonts = React.useMemo(() => {
+    if (!documentFonts) return [];
+    const taken = new Set(fonts.map((f) => f.name.toLowerCase()));
+    return documentFonts.filter((f) => !taken.has(f.name.toLowerCase()));
+  }, [documentFonts, fonts]);
+
+  // Lookups (display + change) span both the document group and the main list.
+  const lookupFonts = React.useMemo(() => [...docFonts, ...fonts], [docFonts, fonts]);
+
   // Find current font name for display
   const displayValue = React.useMemo(() => {
     if (!value) return placeholder;
-    const font = fonts.find(
-      (f) => f.fontFamily === value || f.name.toLowerCase() === value.toLowerCase()
+    const font = lookupFonts.find(
+      (f) =>
+        f.fontFamily === value ||
+        f.name.toLowerCase() === value.toLowerCase() ||
+        getPrimaryFontFamily(f.fontFamily).toLowerCase() === value.toLowerCase()
     );
     return font?.name || value;
-  }, [value, fonts, placeholder]);
+  }, [value, lookupFonts, placeholder]);
 
   const handleValueChange = React.useCallback(
     (newValue: string) => {
-      const font = fonts.find((f) => f.name === newValue);
+      const font = lookupFonts.find((f) => f.name === newValue);
       if (font) {
-        onChange?.(font.fontFamily);
+        onChange?.(getPrimaryFontFamily(font.fontFamily) || font.name);
       }
     },
-    [onChange, fonts]
+    [onChange, lookupFonts]
   );
 
   // Group fonts by category
@@ -113,14 +134,31 @@ export function FontPicker({
       <SelectTrigger
         className={cn('h-8 text-sm', className)}
         style={{ minWidth: typeof width === 'number' ? `${width}px` : width }}
-        aria-label="Select font family"
+        aria-label={t('font.selectAriaLabel')}
       >
         <SelectValue placeholder={placeholder}>{displayValue}</SelectValue>
       </SelectTrigger>
       <SelectContent className="max-h-[300px]">
+        {docFonts.length > 0 && (
+          <>
+            <SelectGroup>
+              <SelectLabel>{t('font.documentFonts')}</SelectLabel>
+              {docFonts.map((font) => (
+                <SelectItem
+                  key={`doc-${font.name}`}
+                  value={font.name}
+                  style={showPreview ? { fontFamily: font.fontFamily } : undefined}
+                >
+                  {font.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+            <SelectSeparator />
+          </>
+        )}
         {groupedFonts['sans-serif'].length > 0 && (
           <SelectGroup>
-            <SelectLabel>Sans Serif</SelectLabel>
+            <SelectLabel>{t('font.sansSerif')}</SelectLabel>
             {groupedFonts['sans-serif'].map((font) => (
               <SelectItem
                 key={font.name}
@@ -136,7 +174,7 @@ export function FontPicker({
           <>
             <SelectSeparator />
             <SelectGroup>
-              <SelectLabel>Serif</SelectLabel>
+              <SelectLabel>{t('font.serif')}</SelectLabel>
               {groupedFonts['serif'].map((font) => (
                 <SelectItem
                   key={font.name}
@@ -153,8 +191,24 @@ export function FontPicker({
           <>
             <SelectSeparator />
             <SelectGroup>
-              <SelectLabel>Monospace</SelectLabel>
+              <SelectLabel>{t('font.monospace')}</SelectLabel>
               {groupedFonts['monospace'].map((font) => (
+                <SelectItem
+                  key={font.name}
+                  value={font.name}
+                  style={showPreview ? { fontFamily: font.fontFamily } : undefined}
+                >
+                  {font.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </>
+        )}
+        {groupedFonts['other'].length > 0 && (
+          <>
+            <SelectSeparator />
+            <SelectGroup>
+              {groupedFonts['other'].map((font) => (
                 <SelectItem
                   key={font.name}
                   value={font.name}

@@ -6,38 +6,40 @@
  */
 
 import type { CSSProperties } from 'react';
+import { SvgIcon, type IconProps } from './icon-base';
+import {
+  IconAddComment,
+  IconChatBubbleCheck,
+  IconChatBubbleOutline,
+  IconCheck,
+  IconCheckCircle,
+  IconClose,
+  IconComment,
+  IconDifference,
+  IconDoneAll,
+  IconEditNote,
+  IconLock,
+  IconRateReview,
+  IconVisibility,
+} from './IconsReview';
+import * as ChartIcons from './IconsChart';
 
-export interface IconProps {
-  size?: number;
-  className?: string;
-  style?: CSSProperties;
-}
+export {
+  IconAddComment,
+  IconChatBubbleCheck,
+  IconChatBubbleOutline,
+  IconCheck,
+  IconCheckCircle,
+  IconClose,
+  IconComment,
+  IconDoneAll,
+  IconEditNote,
+  IconLock,
+  IconRateReview,
+  IconVisibility,
+};
 
-const defaultSize = 20;
-
-// SVG wrapper for Material Symbols (viewBox 0 -960 960 960)
-function SvgIcon({
-  size = defaultSize,
-  className = '',
-  style,
-  children,
-}: IconProps & { children: React.ReactNode }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      viewBox="0 -960 960 960"
-      fill="currentColor"
-      className={className}
-      style={{ display: 'inline-flex', flexShrink: 0, ...style }}
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  );
-}
-
+export type { IconProps };
 // ============================================================================
 // TOOLBAR ICONS
 // ============================================================================
@@ -62,6 +64,22 @@ export function IconPrint(props: IconProps) {
   return (
     <SvgIcon {...props}>
       <path d="M640-640v-120H320v120h-80v-200h480v200h-80Zm-480 80h640-640Zm560 100q17 0 28.5-11.5T760-500q0-17-11.5-28.5T720-540q-17 0-28.5 11.5T680-500q0 17 11.5 28.5T720-460Zm-80 260v-160H320v160h320Zm80 80H240v-160H80v-240q0-51 35-85.5t85-34.5h560q51 0 85.5 34.5T880-520v240H720v160Zm80-240v-160q0-17-11.5-28.5T760-560H200q-17 0-28.5 11.5T160-520v160h80v-80h480v80h80Z" />
+    </SvgIcon>
+  );
+}
+
+export function IconFileDownload(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z" />
+    </SvgIcon>
+  );
+}
+
+export function IconFileUpload(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M440-320v-326L336-542l-56-58 200-200 200 200-56 58-104-104v326h-80ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z" />
     </SvgIcon>
   );
 }
@@ -118,6 +136,23 @@ export function IconLink(props: IconProps) {
   return (
     <SvgIcon {...props}>
       <path d="M440-280H280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50 0-85 35t-35 85q0 50 35 85t85 35h160v80ZM320-440v-80h320v80H320Zm200 160v-80h160q50 0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H520Z" />
+    </SvgIcon>
+  );
+}
+
+/** Material Symbols format_paragraph: the familiar Show/Hide symbol. */
+export function IconFormatParagraph(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M360-160v-240q-83 0-141.5-58.5T160-600q0-83 58.5-141.5T360-800h360v80h-80v560h-80v-560H440v560h-80Z" />
+    </SvgIcon>
+  );
+}
+
+export function IconFormatShapes(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M40-40v-240h80v-400H40v-240h240v80h400v-80h240v240h-80v400h80v240H680v-80H280v80H40Zm240-160h400v-80h80v-400h-80v-80H280v80h-80v400h80v80Zm32-120 136-360h64l136 360h-62l-32-92H408l-32 92h-64Zm114-144h108l-52-150h-4l-52 150ZM120-760h80v-80h-80v80Zm640 0h80v-80h-80v80Zm0 640h80v-80h-80v80Zm-640 0h80v-80h-80v80Zm80-640Zm560 0Zm0 560Zm-560 0Z" />
     </SvgIcon>
   );
 }
@@ -534,6 +569,22 @@ export function IconBorderRight(props: IconProps) {
   );
 }
 
+export function IconBorderHorizontal(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M120-120v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h720v60H120Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Zm165 660v-60h60v60h-60Zm0-660v-60h60v60h-60Zm165 660v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-330v-60h60v60h-60Zm0-165v-60h60v60h-60Zm165 660v-60h60v60h-60Zm0-660v-60h60v60h-60Zm165 660v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-330v-60h60v60h-60Zm0-165v-60h60v60h-60Z" />
+    </SvgIcon>
+  );
+}
+
+export function IconBorderVertical(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M120-120v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Zm165 660v-60h60v60h-60Zm0-330v-60h60v60h-60Zm0-330v-60h60v60h-60Zm165 660v-720h60v720h-60Zm165 0v-60h60v60h-60Zm0-330v-60h60v60h-60Zm0-330v-60h60v60h-60Zm165 660v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Zm0-165v-60h60v60h-60Z" />
+    </SvgIcon>
+  );
+}
+
 export function IconPadding(props: IconProps) {
   return (
     <SvgIcon {...props}>
@@ -554,6 +605,14 @@ export function IconWrapText(props: IconProps) {
   return (
     <SvgIcon {...props}>
       <path d="M588-132 440-280l148-148 56 58-50 50h96q29 0 49.5-20.5T760-390q0-29-20.5-49.5T690-460H160v-80h530q63 0 106.5 43.5T840-390q0 63-43.5 106.5T690-240h-96l50 50-56 58ZM160-240v-80h200v80H160Zm0-440v-80h640v80H160Z" />
+    </SvgIcon>
+  );
+}
+
+export function IconInsertChart(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M280-280h80v-280h-80v280Zm160 0h80v-400h-80v400Zm160 0h80v-160h-80v160ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z" />
     </SvgIcon>
   );
 }
@@ -679,6 +738,14 @@ export function IconPageBreak(props: IconProps) {
   );
 }
 
+export function IconWatermark(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm320-60q66 0 113-37t47-93q0-29-13-58t-34-55q-21-26-50-49t-50-31q-21 8-50 31t-50 49q-21 26-34 55t-13 58q0 56 47 93t140 37Z" />
+    </SvgIcon>
+  );
+}
+
 export function IconArrowBack(props: IconProps) {
   return (
     <SvgIcon {...props}>
@@ -687,58 +754,34 @@ export function IconArrowBack(props: IconProps) {
   );
 }
 
-export function IconCheck(props: IconProps) {
+export function IconSearch(props: IconProps) {
   return (
     <SvgIcon {...props}>
-      <path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z" />
+      <path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z" />
     </SvgIcon>
   );
 }
 
-export function IconClose(props: IconProps) {
+export function IconToc(props: IconProps) {
   return (
     <SvgIcon {...props}>
-      <path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" />
+      <path d="M120-240v-80h240v80H120Zm0-200v-80h480v80H120Zm0-200v-80h720v80H120Z" />
     </SvgIcon>
   );
 }
 
-export function IconAddComment(props: IconProps) {
+export function IconBookmark(props: IconProps) {
   return (
     <SvgIcon {...props}>
-      <path d="M440-400h80v-120h120v-80H520v-120h-80v120H320v80h120v120ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z" />
+      <path d="M200-120v-640q0-33 23.5-56.5T280-840h400q33 0 56.5 23.5T760-760v640L480-240 200-120Zm80-122 200-86 200 86v-518H280v518Zm0-518h400-400Z" />
     </SvgIcon>
   );
 }
 
-export function IconComment(props: IconProps) {
+export function IconBookmarks(props: IconProps) {
   return (
     <SvgIcon {...props}>
-      <path d="M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z" />
-    </SvgIcon>
-  );
-}
-
-export function IconEditNote(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M160-400h280v-80H160v80Zm0-160h440v-80H160v80Zm0-160h440v-80H160v80Zm360 360v-123l221-220q9-9 20-13t22-4q12 0 23 4.5t20 13.5l37 37q8 9 12.5 20t4.5 22q0 11-4 22.5T863-380L643-160H520Zm300-263-37-37 37 37ZM580-220h38l121-122-18-19-19-18-122 121v38Zm141-141-19-18 37 37-18-19Z" />
-    </SvgIcon>
-  );
-}
-
-export function IconRateReview(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M240-400h122l200-200q9-9 13.5-20.5T580-643q0-11-5-21.5T562-684l-36-38q-9-9-20-13.5t-23-4.5q-11 0-22.5 4.5T440-722L240-522v122Zm280-243-37-37 37 37ZM300-460v-38l101-101 20 18 18 20-101 101h-38Zm121-121 18 20-38-38 20 18Zm26 181h273v-80H527l-80 80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z" />
-    </SvgIcon>
-  );
-}
-
-export function IconVisibility(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M480-320q75 0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75 0-127.5 52.5T300-500q0 75 52.5 127.5T480-320Zm0-72q-45 0-76.5-31.5T372-500q0-45 31.5-76.5T480-608q45 0 76.5 31.5T588-500q0 45-31.5 76.5T480-392Zm0 192q-146 0-266-81.5T40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200Zm0-300Zm0 220q113 0 207.5-59.5T832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280Z" />
+      <path d="M120-40v-640q0-33 23.5-56.5T200-760h400q33 0 56.5 23.5T680-680v640L400-160 120-40Zm80-122 200-86 200 86v-518H200v518Zm560 2v-680H240v-80h520q33 0 56.5 23.5T840-840v680h-80ZM200-680h400-400Z" />
     </SvgIcon>
   );
 }
@@ -760,6 +803,16 @@ export function IconTextDirectionRtl(props: IconProps) {
   );
 }
 
+// Material Symbol "auto_awesome" — official path from Google Fonts.
+// Source: https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/auto_awesome/default/24px.svg
+export function IconAgentSparkle(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="m760-600-50-110-110-50 110-50 50-110 50 110 110 50-110 50-50 110Zm0 560-50-110-110-50 110-50 50-110 50 110 110 50-110 50-50 110ZM360-160 260-380 40-480l220-100 100-220 100 220 220 100-220 100-100 220Zm0-194 40-86 86-40-86-40-40-86-40 86-86 40 86 40 40 86Zm0-126Z" />
+    </SvgIcon>
+  );
+}
+
 // ============================================================================
 // ICON MAP - for MaterialSymbol compatibility
 // ============================================================================
@@ -768,6 +821,8 @@ const iconMap: Record<string, React.ComponentType<IconProps>> = {
   undo: IconUndo,
   redo: IconRedo,
   print: IconPrint,
+  file_download: IconFileDownload,
+  file_upload: IconFileUpload,
   format_bold: IconBold,
   format_italic: IconItalic,
   format_underlined: IconUnderline,
@@ -776,6 +831,9 @@ const iconMap: Record<string, React.ComponentType<IconProps>> = {
   subscript: IconSubscript,
   link: IconLink,
   format_clear: IconFormatClear,
+  format_paragraph: IconFormatParagraph,
+  format_shapes: IconFormatShapes,
+  lock: IconLock,
   format_align_left: IconAlignLeft,
   format_align_center: IconAlignCenter,
   format_align_right: IconAlignRight,
@@ -795,6 +853,9 @@ const iconMap: Record<string, React.ComponentType<IconProps>> = {
   table_rows: IconTableRows,
   view_column: IconViewColumn,
   border_all: IconBorderAll,
+  // "Select entire table" reuses the grid glyph (no dedicated select_all icon
+  // to keep this file under the max-lines budget).
+  select_all: IconBorderAll,
   border_outer: IconBorderOuter,
   border_inner: IconBorderInner,
   border_clear: IconBorderClear,
@@ -828,9 +889,20 @@ const iconMap: Record<string, React.ComponentType<IconProps>> = {
   border_bottom: IconBorderBottom,
   border_left: IconBorderLeft,
   border_right: IconBorderRight,
+  border_horizontal: IconBorderHorizontal,
+  border_vertical: IconBorderVertical,
   padding: IconPadding,
   text_rotation_none: IconTextRotationNone,
   wrap_text: IconWrapText,
+  insert_chart: IconInsertChart,
+  bar_chart: ChartIcons.IconBarChart,
+  align_horizontal_left: ChartIcons.IconAlignHorizontalLeft,
+  show_chart: ChartIcons.IconShowChart,
+  area_chart: ChartIcons.IconAreaChart,
+  pie_chart: ChartIcons.IconPieChart,
+  donut_large: ChartIcons.IconDonutLarge,
+  scatter_plot: ChartIcons.IconScatterPlot,
+  hexagon: ChartIcons.IconHexagon,
   height: IconHeight,
   fit_width: IconFitWidth,
   settings: IconSettings,
@@ -848,19 +920,33 @@ const iconMap: Record<string, React.ComponentType<IconProps>> = {
   more_vert: IconMoreVert,
   // Page break
   page_break: IconPageBreak,
+  // Watermark
+  branding_watermark: IconWatermark,
   // Navigation
   arrow_back: IconArrowBack,
+  // Navigation pane
+  search: IconSearch,
+  toc: IconToc,
+  bookmark: IconBookmark,
+  bookmarks: IconBookmarks,
   // Comments sidebar
+  done_all: IconDoneAll,
+  check_circle: IconCheckCircle,
+  chat_bubble_outline: IconChatBubbleOutline,
+  chat_bubble_check: IconChatBubbleCheck,
   check: IconCheck,
   close: IconClose,
   add_comment: IconAddComment,
   comment: IconComment,
   edit_note: IconEditNote,
+  difference: IconDifference,
   rate_review: IconRateReview,
   visibility: IconVisibility,
   // Text direction
   format_textdirection_l_to_r: IconTextDirectionLtr,
   format_textdirection_r_to_l: IconTextDirectionRtl,
+  // Agent
+  'agent-sparkle': IconAgentSparkle,
 };
 
 /**

@@ -1,73 +1,39 @@
-/** @type {import('tailwindcss').Config} */
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __configDir = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Root config used by the example/demo builds. Shares the color/theme palette
+ * with the adapters via the core preset (single source of truth). No
+ * `important` scoping here so the demo shell can use utilities freely.
+ * @type {import('tailwindcss').Config}
+ */
+// Shared color/theme preset (single source of truth). Prefer the packaged preset;
+// fall back to the in-repo source copy when building from the workspace.
+const corePreset = (() => {
+  try {
+    return require('@docx-editor.dev/core/tailwind-preset.cjs');
+  } catch {
+    return require(path.join(__configDir, 'packages/core/tailwind-preset.cjs'));
+  }
+})();
+
 export default {
-  darkMode: ['class'],
-  content: ['./packages/react/src/**/*.{ts,tsx}', './examples/**/*.{ts,tsx}'],
-  theme: {
-    extend: {
-      colors: {
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
-        primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))',
-        },
-        secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))',
-        },
-        destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))',
-        },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))',
-        },
-        accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))',
-        },
-        popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))',
-        },
-        card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))',
-        },
-        // Document editor color system
-        'doc-bg': 'var(--doc-bg)',
-        'doc-primary': 'var(--doc-primary)',
-        'doc-primary-hover': 'var(--doc-primary-hover)',
-        'doc-primary-light': 'var(--doc-primary-light)',
-        'doc-text': 'var(--doc-text)',
-        'doc-text-muted': 'var(--doc-text-muted)',
-        'doc-text-subtle': 'var(--doc-text-subtle)',
-        'doc-text-placeholder': 'var(--doc-text-placeholder)',
-        'doc-border': 'var(--doc-border)',
-        'doc-border-light': 'var(--doc-border-light)',
-        'doc-border-dark': 'var(--doc-border-dark)',
-        'doc-border-input': 'var(--doc-border-input)',
-        'doc-bg-subtle': 'var(--doc-bg-subtle)',
-        'doc-bg-hover': 'var(--doc-bg-hover)',
-        'doc-bg-input': 'var(--doc-bg-input)',
-        'doc-error': 'var(--doc-error)',
-        'doc-error-bg': 'var(--doc-error-bg)',
-        'doc-success': 'var(--doc-success)',
-        'doc-success-bg': 'var(--doc-success-bg)',
-        'doc-warning': 'var(--doc-warning)',
-        'doc-warning-bg': 'var(--doc-warning-bg)',
-        'doc-link': 'var(--doc-link)',
-      },
-      borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
-      },
-    },
-  },
-  plugins: [require('tailwindcss-animate')],
+  presets: [corePreset],
+  // Absolute paths so example builds (cd examples/vite && vite build) still scan the right files.
+  //
+  // Scan package sources and example sources by name — never `examples/**`. That
+  // glob swept every `examples/*/node_modules` (Tailwind warns about it on each
+  // build) and, through the workspace symlinks in there, was the only thing that
+  // reached `packages/pro/src`. Pro chrome carries Tailwind classes (the shipped
+  // stylesheet's tailwind.dist.config.cjs scans it for the same reason), so it
+  // gets its own entry now that node_modules is out of the walk.
+  content: [
+    path.join(__configDir, 'packages/react/src/**/*.{ts,tsx}'),
+    path.join(__configDir, 'packages/pro/src/**/*.{ts,tsx}'),
+    path.join(__configDir, 'packages/vue/src/**/*.{ts,tsx}'),
+    path.join(__configDir, 'examples/*/src/**/*.{ts,tsx,vue}'),
+    path.join(__configDir, 'examples/shared/**/*.{ts,tsx,vue}'),
+  ],
 };

@@ -1,92 +1,144 @@
 {
-  "name": "@eigenpal/docx-core",
-  "version": "0.0.28",
-  "private": true,
-  "sideEffects": false,
-  "description": "Framework-agnostic core for DOCX parsing, editing, and rendering",
-  "main": "./dist/core.js",
-  "module": "./dist/core.mjs",
-  "types": "./dist/core.d.ts",
+  "name": "@docx-editor.dev/core",
+  "version": "2.43.0",
+  "description": "Framework-agnostic core for docx-editor.dev: OOXML parse/serialize, the canonical document tree, layout and paint, and the Editor contract the adapters render.",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "engines": {
+    "node": "^20.16.0 || >=22.3.0"
+  },
   "exports": {
     ".": {
-      "types": "./dist/core.d.ts",
-      "import": "./dist/core.mjs",
-      "require": "./dist/core.js"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
     },
-    "./headless": {
-      "types": "./dist/headless.d.ts",
-      "import": "./dist/headless.mjs",
-      "require": "./dist/headless.js"
+    "./automation": {
+      "types": "./dist/automation.d.ts",
+      "import": "./dist/automation.js",
+      "require": "./dist/automation.cjs"
     },
-    "./core-plugins": {
-      "types": "./dist/core-plugins.d.ts",
-      "import": "./dist/core-plugins.mjs",
-      "require": "./dist/core-plugins.js"
+    "./binding": {
+      "types": "./dist/binding.d.ts",
+      "import": "./dist/binding.js",
+      "require": "./dist/binding.cjs"
     },
-    "./mcp": {
-      "types": "./dist/mcp.d.ts",
-      "import": "./dist/mcp.mjs",
-      "require": "./dist/mcp.js"
+    "./collaboration": {
+      "types": "./dist/collaboration.d.ts",
+      "import": "./dist/collaboration.js",
+      "require": "./dist/collaboration.cjs"
     },
-    "./*": {
-      "types": "./dist/*.d.ts",
-      "import": "./dist/*.mjs",
-      "require": "./dist/*.js"
-    }
+    "./collaboration/replication": {
+      "types": "./dist/collaboration/replication.d.ts",
+      "import": "./dist/collaboration/replication.js",
+      "require": "./dist/collaboration/replication.cjs"
+    },
+    "./contracts/editor": {
+      "types": "./dist/contracts/editor.d.ts",
+      "import": "./dist/contracts/editor.js",
+      "require": "./dist/contracts/editor.cjs"
+    },
+    "./contracts/document": {
+      "types": "./dist/contracts/document.d.ts",
+      "import": "./dist/contracts/document.js",
+      "require": "./dist/contracts/document.cjs"
+    },
+    "./contracts/interaction": {
+      "types": "./dist/contracts/interaction.d.ts",
+      "import": "./dist/contracts/interaction.js",
+      "require": "./dist/contracts/interaction.cjs"
+    },
+    "./contracts/modules": {
+      "types": "./dist/contracts/modules.d.ts",
+      "import": "./dist/contracts/modules.js",
+      "require": "./dist/contracts/modules.cjs"
+    },
+    "./contracts/types": {
+      "types": "./dist/contracts/types.d.ts",
+      "import": "./dist/contracts/types.js",
+      "require": "./dist/contracts/types.cjs"
+    },
+    "./layout": {
+      "types": "./dist/layout.d.ts",
+      "import": "./dist/layout.js",
+      "require": "./dist/layout.cjs"
+    },
+    "./output": {
+      "types": "./dist/output.d.ts",
+      "import": "./dist/output.js",
+      "require": "./dist/output.cjs"
+    },
+    "./export": {
+      "types": "./dist/export.d.ts",
+      "import": "./dist/export.js",
+      "require": "./dist/export.cjs"
+    },
+    "./store": {
+      "types": "./dist/store.d.ts",
+      "import": "./dist/store.js",
+      "require": "./dist/store.cjs"
+    },
+    "./editor": {
+      "types": "./dist/editor.d.ts",
+      "import": "./dist/editor.js",
+      "require": "./dist/editor.cjs"
+    },
+    "./styles/editor.css": "./dist/editor.css",
+    "./harfbuzz.wasm": "./dist/harfbuzz.wasm",
+    "./package.json": "./package.json"
   },
-  "typesVersions": {
-    "*": {
-      "headless": [
-        "./dist/headless.d.ts"
-      ],
-      "core-plugins": [
-        "./dist/core-plugins.d.ts"
-      ],
-      "mcp": [
-        "./dist/mcp.d.ts"
-      ]
-    }
-  },
-  "bin": {
-    "docx-editor-mcp": "./dist/mcp-cli.mjs"
-  },
-  "files": [
-    "dist"
-  ],
   "scripts": {
-    "build": "tsup",
-    "typecheck": "tsc --noEmit"
+    "build": "node ../../scripts/check-built-siblings.mjs && node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsup && node ../../scripts/build-core-declarations.mjs && node ../../scripts/build-core-styles.mjs",
+    "typecheck": "bun check"
   },
-  "dependencies": {
-    "docxtemplater": "^3.50.0",
-    "jszip": "^3.10.1",
-    "pizzip": "^3.1.7",
-    "prosemirror-commands": "^1.5.2",
-    "prosemirror-dropcursor": "^1.8.2",
-    "prosemirror-history": "^1.4.0",
-    "prosemirror-keymap": "^1.2.2",
-    "prosemirror-model": "^1.19.4",
-    "prosemirror-state": "^1.4.3",
-    "prosemirror-tables": "^1.8.5",
-    "prosemirror-view": "^1.32.7",
-    "xml-js": "^1.6.11"
+  "devDependencies": {
+    "autoprefixer": "^10.7.0",
+    "cssnano": "^9.9.0",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.1",
+    "tailwindcss-animate": "^1.0.7",
+    "typescript7": "npm:typescript@^7.0.2"
   },
-  "keywords": [
-    "docx",
-    "editor",
-    "template",
-    "word",
-    "document",
-    "prosemirror"
-  ],
-  "author": "EigenPal",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/eigenpal/docx-js-editor.git",
+    "url": "https://github.com/eigenpal/docx-editor.git",
     "directory": "packages/core"
   },
-  "publishConfig": {
-    "access": "public"
-  }
+  "dependencies": {
+    "@docx-editor.dev/i18n": "^2.43.0",
+    "bidi-js": "1.1.0",
+    "emf-converter": "5.0.4",
+    "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.2",
+    "harfbuzzjs": "1.6.4",
+    "prosemirror-commands": "^1.7.1",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.43.1",
+    "utif2": "4.1.0"
+  },
+  "peerDependencies": {
+    "pdf-lib": "^1.17.1",
+    "yjs": "^13.6.0"
+  },
+  "peerDependenciesMeta": {
+    "pdf-lib": {
+      "optional": true
+    },
+    "yjs": {
+      "optional": true
+    }
+  },
+  "files": [
+    "dist",
+    "docs",
+    "licenses",
+    "!dist/metafile-*.json",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
+  ]
 }

@@ -1,15 +1,16 @@
 /**
- * TableBorderColorPicker - Wrapper around AdvancedColorPicker for table border colors.
+ * TableBorderColorPicker - Wrapper around ColorPicker for table border colors.
  *
- * Translates AdvancedColorPicker's ColorValue output to the TableAction format
+ * Translates ColorPicker's ColorValue output to the TableAction format
  * expected by the toolbar's table action handler.
  */
 
 import { useCallback } from 'react';
-import type { ColorValue } from '@eigenpal/docx-core/types/document';
-import type { Theme } from '@eigenpal/docx-core/types/document';
+import type { ColorValue, Theme } from '@docx-editor.dev/core/contracts/editor';
 import type { TableAction } from './TableToolbar';
-import { AdvancedColorPicker } from './AdvancedColorPicker';
+import { ColorPicker } from './ColorPicker';
+import { resolveColorToHex } from '../../lib/colorResolver';
+import { useTranslation } from '../../i18n';
 
 export interface TableBorderColorPickerProps {
   onAction: (action: TableAction) => void;
@@ -25,27 +26,29 @@ export function TableBorderColorPicker({
   theme,
   value,
 }: TableBorderColorPickerProps) {
+  const { t } = useTranslation();
   const handleChange = useCallback(
     (color: ColorValue | string) => {
       if (typeof color === 'string') {
         onAction({ type: 'borderColor', color: color.replace(/^#/, '') });
-      } else if (color.rgb) {
-        onAction({ type: 'borderColor', color: color.rgb.replace(/^#/, '') });
-      } else if (color.auto) {
-        onAction({ type: 'borderColor', color: '000000' });
+        return;
       }
+      // `auto` means the default border color; hex/theme values resolve to
+      // the concrete hex the action vocabulary carries.
+      const hex = color.kind === 'auto' ? '000000' : resolveColorToHex(color, theme);
+      if (hex) onAction({ type: 'borderColor', color: hex });
     },
-    [onAction]
+    [onAction, theme]
   );
 
   return (
-    <AdvancedColorPicker
+    <ColorPicker
       mode="border"
       value={value}
       onChange={handleChange}
       theme={theme}
       disabled={disabled}
-      title="Border Color"
+      title={t('table.borderColor')}
     />
   );
 }

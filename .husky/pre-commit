@@ -1,13 +1,23 @@
 #!/bin/sh
 
-# Run type checking
-echo "Running TypeScript type check..."
-bun run typecheck
-if [ $? -ne 0 ]; then
-  echo "TypeScript type check failed. Please fix the errors before committing."
-  exit 1
-fi
+# Keep every whole-repository gate. Local caches avoid rechecking unchanged files;
+# the package scripts and CI still run without these cache flags.
+run_check() {
+  check_label="$1"
+  shift
+  check_started=$(date +%s)
+  printf '\nRunning %s...\n' "$check_label"
+  if "$@"; then
+    printf 'Passed %s (%ss)\n' "$check_label" "$(($(date +%s) - check_started))"
+  else
+    check_status=$?
+    printf 'Failed %s (%ss, exit %s)\n' "$check_label" "$(($(date +%s) - check_started))" "$check_status" >&2
+    exit "$check_status"
+  fi
+}
 
-# Run lint-staged (prettier + eslint on staged files)
-echo "Running lint-staged..."
-npx lint-staged
+# Fix staged formatting first, then validate the resulting source with every gate.
+run_check 'staged formatting and lint' npx lint-staged
+
+# The remaining gates only read the tree, so they run side by side; see the script header.
+node scripts/precommit/gates.mjs

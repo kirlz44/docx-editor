@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
-    "target": "ES2020",
+    // ES2022 because `paths` below map core to its ES2022 sources.
+    "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
@@ -8,12 +9,12 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
     "paths": {
-      "@eigenpal/docx-editor-vue": ["../../packages/vue/src/index.ts"],
-      "@eigenpal/docx-core": ["../../packages/core/src/core.ts"],
-      "@eigenpal/docx-core/*": ["../../packages/core/src/*"]
+      "@docx-editor.dev/vue": ["../../packages/vue/src/index.ts"],
+      "@docx-editor.dev/core": ["../../packages/core/src/core.ts"],
+      "@docx-editor.dev/core/*": ["../../packages/core/src/*"]
     }
   },
   "include": ["src"]

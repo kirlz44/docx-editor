@@ -1,5 +1,5 @@
 /**
- * Font Size Picker Component (Google Docs Style)
+ * Font Size Picker Component
  *
  * A font size control with minus/plus buttons and editable input.
  * Features:
@@ -14,7 +14,9 @@ import { useState, useCallback, useRef } from 'react';
 import { Button } from './Button';
 import { MaterialSymbol } from './MaterialSymbol';
 import { cn } from '../../lib/utils';
-import { useFixedDropdown } from './useFixedDropdown';
+import { useFixedDropdown } from '../../hooks/useFixedDropdown';
+import { useTranslation } from '../../i18n';
+import { isComposingKeyEvent, hostWindowOf } from '@docx-editor.dev/core/editor';
 
 // ============================================================================
 // TYPES
@@ -44,19 +46,9 @@ const DEFAULT_MAX_SIZE = 400;
 // UTILITY FUNCTIONS
 // ============================================================================
 
-/**
- * Convert half-points to points (OOXML uses half-points for font sizes)
- */
-export function halfPointsToPoints(halfPoints: number): number {
-  return halfPoints / 2;
-}
-
-/**
- * Convert points to half-points
- */
-export function pointsToHalfPoints(points: number): number {
-  return points * 2;
-}
+// Re-export the adapter's half-point conversions so the React FontSizePicker
+// keeps its existing import surface.
+export { halfPointsToPoints, pointsToHalfPoints } from '../../lib/units';
 
 /**
  * Find the next size in the preset list (going up)
@@ -98,6 +90,7 @@ export function FontSizePicker({
   minSize = DEFAULT_MIN_SIZE,
   maxSize = DEFAULT_MAX_SIZE,
 }: FontSizePickerProps) {
+  const { t } = useTranslation();
   const [isEditing, setIsEditing] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -150,7 +143,7 @@ export function FontSizePicker({
       setInputValue(displayValue);
       setIsDropdownOpen(true);
       // Focus input after state update
-      requestAnimationFrame(() => {
+      hostWindowOf(inputRef.current).requestAnimationFrame(() => {
         inputRef.current?.focus();
         inputRef.current?.select();
       });
@@ -168,7 +161,7 @@ export function FontSizePicker({
     setIsEditing(false);
     const size = parseFloat(inputValue);
     if (!isNaN(size) && size >= minSize && size <= maxSize) {
-      // Round to nearest 0.5 to match Word's font size granularity
+      // Round to nearest 0.5 to match the standard font size granularity
       const rounded = Math.round(size * 2) / 2;
       onChange?.(rounded);
     }
@@ -177,6 +170,7 @@ export function FontSizePicker({
   // Handle input keydown
   const handleInputKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (isComposingKeyEvent(e.nativeEvent)) return;
       if (e.key === 'Enter') {
         e.preventDefault();
         handleInputBlur();
@@ -228,12 +222,12 @@ export function FontSizePicker({
         variant="ghost"
         size="icon-sm"
         className={cn(
-          'h-7 w-7 text-slate-500 hover:text-slate-900 hover:bg-slate-100/80 rounded-r-none',
+          'h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-r-none',
           disabled && 'opacity-30 cursor-not-allowed'
         )}
         onMouseDown={handleDecrease}
         disabled={disabled || currentValue <= minSize}
-        aria-label="Decrease font size"
+        aria-label={t('fontSize.decrease')}
         data-testid="font-size-decrease"
       >
         <MaterialSymbol name="remove" size={18} />
@@ -250,11 +244,11 @@ export function FontSizePicker({
             onBlur={handleInputBlur}
             onKeyDown={handleInputKeyDown}
             className={cn(
-              'h-7 w-10 text-center text-sm border border-slate-300 bg-white',
-              'focus:outline-none focus:ring-1 focus:ring-slate-400',
+              'h-7 w-10 text-center text-sm border border-input bg-doc-bg-input text-doc-text',
+              'focus:outline-none focus:ring-1 focus:ring-ring',
               'rounded-none'
             )}
-            aria-label="Font size"
+            aria-label={t('fontSize.label')}
             data-testid="font-size-input"
           />
         ) : (
@@ -262,14 +256,14 @@ export function FontSizePicker({
             type="button"
             onClick={handleInputClick}
             className={cn(
-              'h-7 w-10 text-center text-sm border border-slate-200 bg-white',
-              'hover:border-slate-300 hover:bg-slate-50',
-              'focus:outline-none focus:ring-1 focus:ring-slate-400',
+              'h-7 w-10 text-center text-sm border border-border bg-doc-bg-input text-doc-text',
+              'hover:border-input hover:bg-doc-bg-hover',
+              'focus:outline-none focus:ring-1 focus:ring-ring',
               'rounded-none',
               disabled && 'opacity-50 cursor-not-allowed'
             )}
             disabled={disabled}
-            aria-label="Font size"
+            aria-label={t('fontSize.label')}
             aria-haspopup="listbox"
             aria-expanded={isDropdownOpen}
             data-testid="font-size-display"
@@ -285,16 +279,16 @@ export function FontSizePicker({
           ref={dropdownRef}
           style={{
             ...fixedDropdownStyle,
-            backgroundColor: 'white',
-            border: '1px solid #e2e8f0',
+            backgroundColor: 'var(--doc-surface)',
+            border: '1px solid var(--doc-border)',
             borderRadius: 6,
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
+            boxShadow: '0 4px 12px var(--doc-shadow)',
             maxHeight: 240,
             overflowY: 'auto',
             minWidth: 60,
           }}
           role="listbox"
-          aria-label="Font sizes"
+          aria-label={t('fontSize.listLabel')}
         >
           {sizes.map((size) => (
             <button
@@ -303,8 +297,8 @@ export function FontSizePicker({
               onClick={() => handleSizeSelect(size)}
               className={cn(
                 'w-full px-3 py-1.5 text-sm text-left',
-                'hover:bg-slate-100',
-                size === currentValue && 'bg-slate-100 font-medium'
+                'hover:bg-muted',
+                size === currentValue && 'bg-muted font-medium'
               )}
               role="option"
               aria-selected={size === currentValue}
@@ -320,12 +314,12 @@ export function FontSizePicker({
         variant="ghost"
         size="icon-sm"
         className={cn(
-          'h-7 w-7 text-slate-500 hover:text-slate-900 hover:bg-slate-100/80 rounded-l-none',
+          'h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-muted/80 rounded-l-none',
           disabled && 'opacity-30 cursor-not-allowed'
         )}
         onMouseDown={handleIncrease}
         disabled={disabled || currentValue >= maxSize}
-        aria-label="Increase font size"
+        aria-label={t('fontSize.increase')}
         data-testid="font-size-increase"
       >
         <MaterialSymbol name="add" size={18} />

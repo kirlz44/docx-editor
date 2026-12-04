@@ -10,7 +10,8 @@ import { Tooltip } from './Tooltip';
 import { MaterialSymbol } from './MaterialSymbol';
 import { cn } from '../../lib/utils';
 import type { TableAction } from './TableToolbar';
-import { useFixedDropdown } from './useFixedDropdown';
+import { useFixedDropdown } from '../../hooks/useFixedDropdown';
+import { useTranslation } from '../../i18n';
 
 export interface TableBorderWidthPickerProps {
   onAction: (action: TableAction) => void;
@@ -30,6 +31,7 @@ export function TableBorderWidthPicker({
   disabled = false,
 }: TableBorderWidthPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const { t } = useTranslation();
   const close = useCallback(() => setIsOpen(false), []);
   const { containerRef, dropdownRef, dropdownStyle, handleMouseDown } = useFixedDropdown({
     isOpen,
@@ -49,14 +51,14 @@ export function TableBorderWidthPicker({
       variant="ghost"
       size="icon-sm"
       className={cn(
-        'text-slate-500 hover:text-slate-900 hover:bg-slate-100/80',
-        isOpen && 'bg-slate-100',
+        'text-muted-foreground hover:text-foreground hover:bg-muted/80',
+        isOpen && 'bg-muted',
         disabled && 'opacity-30 cursor-not-allowed'
       )}
       onMouseDown={handleMouseDown}
       onClick={() => !disabled && setIsOpen((prev) => !prev)}
       disabled={disabled}
-      aria-label="Border width"
+      aria-label={t('table.borderWidth')}
       aria-expanded={isOpen}
       aria-haspopup="true"
       data-testid="toolbar-table-border-width"
@@ -68,17 +70,17 @@ export function TableBorderWidthPicker({
 
   return (
     <div ref={containerRef} style={{ position: 'relative', display: 'inline-block' }}>
-      {!isOpen ? <Tooltip content="Border width">{button}</Tooltip> : button}
+      {!isOpen ? <Tooltip content={t('table.borderWidth')}>{button}</Tooltip> : button}
 
       {isOpen && !disabled && (
         <div
           ref={dropdownRef}
           style={{
             ...dropdownStyle,
-            backgroundColor: 'white',
+            backgroundColor: 'var(--doc-surface)',
             border: '1px solid var(--doc-border)',
             borderRadius: 8,
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
+            boxShadow: '0 4px 16px var(--doc-shadow)',
             padding: '4px 0',
             minWidth: 120,
           }}

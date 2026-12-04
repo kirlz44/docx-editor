@@ -1,3 +1,5 @@
+import type { DocxEditorChildren } from '../docx-editor-children';
+import type { ReactNode } from 'react';
 /**
  * Error Boundary Component
  *
@@ -14,9 +16,13 @@ import React, {
   useMemo,
   useSyncExternalStore,
 } from 'react';
-import type { ReactNode, ErrorInfo, CSSProperties } from 'react';
-import { ErrorManager } from '@eigenpal/docx-core';
-import type { ErrorSeverity, ErrorNotification } from '@eigenpal/docx-core';
+import type { ErrorInfo, CSSProperties } from 'react';
+// `ErrorManager` is UI-facing error plumbing, not engine state — the greenfield core
+// has none, so the implementation lives in the adapter beside the component
+// that uses it (see `../managers/ErrorManager`), unchanged.
+import { ErrorManager } from '../managers/ErrorManager';
+import type { ErrorSeverity, ErrorNotification } from '../managers/types';
+import { useTranslation } from '../i18n';
 
 // Re-export for backwards compat
 export type { ErrorSeverity, ErrorNotification };
@@ -46,7 +52,7 @@ export interface ErrorBoundaryProps {
   /** Child components to render */
   children: ReactNode;
   /** Custom fallback UI */
-  fallback?: ReactNode | ((error: Error, reset: () => void) => ReactNode);
+  fallback?: ReactNode | ((error: Error, reset: () => void) => DocxEditorChildren);
   /** Callback when error occurs */
   onError?: (error: Error, errorInfo: ErrorInfo) => void;
   /** Whether to show error details */
@@ -208,6 +214,7 @@ interface NotificationToastProps {
 }
 
 function NotificationToast({ notification, onDismiss }: NotificationToastProps) {
+  const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const getColors = (severity: ErrorSeverity) => {
@@ -215,19 +222,24 @@ function NotificationToast({ notification, onDismiss }: NotificationToastProps) 
       case 'error':
         return {
           bg: 'var(--doc-error-bg)',
-          border: '#f5c6cb',
+          border: 'var(--doc-error)',
           text: 'var(--doc-error)',
           icon: 'var(--doc-error)',
         };
       case 'warning':
         return {
           bg: 'var(--doc-warning-bg)',
-          border: '#ffeeba',
-          text: '#856404',
+          border: 'var(--doc-warning)',
+          text: 'var(--doc-warning-text)',
           icon: 'var(--doc-warning)',
         };
       case 'info':
-        return { bg: '#e8f4fd', border: '#b8daff', text: '#0c5460', icon: 'var(--doc-primary)' };
+        return {
+          bg: 'var(--doc-primary-light)',
+          border: 'var(--doc-primary)',
+          text: 'var(--doc-primary)',
+          icon: 'var(--doc-primary)',
+        };
     }
   };
 
@@ -238,8 +250,11 @@ function NotificationToast({ notification, onDismiss }: NotificationToastProps) 
     border: `1px solid ${colors.border}`,
     borderRadius: '8px',
     padding: '12px 16px',
-    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-    animation: 'slideIn 0.3s ease-out',
+    boxShadow: '0 2px 8px var(--doc-shadow)',
+    // Keyframes live in the core stylesheet (editor.css) — keyframes names are
+    // document-global, so the name carries the docx- prefix and the build's
+    // namespace guard covers it.
+    animation: 'docx-notification-slide-in 0.3s ease-out',
   };
 
   const headerStyle: CSSProperties = {
@@ -268,7 +283,7 @@ function NotificationToast({ notification, onDismiss }: NotificationToastProps) 
   const detailsStyle: CSSProperties = {
     marginTop: '8px',
     padding: '8px',
-    background: 'rgba(0, 0, 0, 0.05)',
+    background: 'var(--doc-shadow-subtle)',
     borderRadius: '4px',
     fontSize: '12px',
     fontFamily: 'monospace',
@@ -342,20 +357,6 @@ function NotificationToast({ notification, onDismiss }: NotificationToastProps) 
       className={`docx-notification-toast docx-notification-${notification.severity}`}
       style={toastStyle}
     >
-      <style>
-        {`
-          @keyframes slideIn {
-            from {
-              opacity: 0;
-              transform: translateX(100%);
-            }
-            to {
-              opacity: 1;
-              transform: translateX(0);
-            }
-          }
-        `}
-      </style>
       <div style={headerStyle}>
         <span style={iconStyle}>{getIcon(notification.severity)}</span>
         <div style={contentStyle}>
@@ -372,13 +373,13 @@ function NotificationToast({ notification, onDismiss }: NotificationToastProps) 
                   padding: '2px 8px',
                 }}
               >
-                {isExpanded ? 'Hide details' : 'Show details'}
+                {isExpanded ? t('errors.hideDetails') : t('errors.showDetails')}
               </button>
               {isExpanded && <div style={detailsStyle}>{notification.details}</div>}
             </>
           )}
         </div>
-        <button type="button" onClick={onDismiss} style={buttonStyle} title="Dismiss">
+        <button type="button" onClick={onDismiss} style={buttonStyle} title={t('common.dismiss')}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <path
               d="M4 4l8 8M12 4l-8 8"
@@ -481,6 +482,7 @@ function DefaultErrorFallback({
   showDetails,
   onReset,
 }: DefaultErrorFallbackProps): React.ReactElement {
+  const { t } = useTranslation();
   const containerStyle: CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
@@ -489,7 +491,7 @@ function DefaultErrorFallback({
     padding: '40px',
     textAlign: 'center',
     minHeight: '200px',
-    background: 'white',
+    background: 'var(--doc-surface)',
     borderRadius: '8px',
     border: '1px solid var(--doc-border)',
     margin: '20px',
@@ -533,7 +535,7 @@ function DefaultErrorFallback({
   const buttonStyle: CSSProperties = {
     padding: '10px 20px',
     background: 'var(--doc-primary)',
-    color: 'white',
+    color: 'var(--doc-on-primary)',
     border: 'none',
     borderRadius: '4px',
     fontSize: '14px',
@@ -548,25 +550,22 @@ function DefaultErrorFallback({
           <path d="M24 14v12M24 30v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </div>
-      <h2 style={titleStyle}>Something went wrong</h2>
-      <p style={messageStyle}>
-        An error occurred while rendering this component. Please try again or contact support if the
-        problem persists.
-      </p>
+      <h2 style={titleStyle}>{t('errors.somethingWentWrong')}</h2>
+      <p style={messageStyle}>{t('errors.errorDescription')}</p>
       {showDetails && (
         <div style={detailsStyle}>
-          <strong>Error:</strong> {error.message}
+          <strong>{t('errors.errorLabel')}</strong> {error.message}
           {errorInfo && (
             <>
               {'\n\n'}
-              <strong>Component Stack:</strong>
+              <strong>{t('errors.componentStack')}</strong>
               {errorInfo.componentStack}
             </>
           )}
         </div>
       )}
       <button type="button" onClick={onReset} style={buttonStyle}>
-        Try Again
+        {t('errors.tryAgain')}
       </button>
     </div>
   );
@@ -594,6 +593,7 @@ export function ParseErrorDisplay({
   onRetry,
   className = '',
 }: ParseErrorDisplayProps): React.ReactElement {
+  const { t } = useTranslation();
   const containerStyle: CSSProperties = {
     display: 'flex',
     flexDirection: 'column',
@@ -601,7 +601,7 @@ export function ParseErrorDisplay({
     justifyContent: 'center',
     padding: '40px',
     textAlign: 'center',
-    background: 'white',
+    background: 'var(--doc-surface)',
     borderRadius: '8px',
     border: '1px solid var(--doc-border-light)',
   };
@@ -640,7 +640,7 @@ export function ParseErrorDisplay({
   const buttonStyle: CSSProperties = {
     padding: '8px 16px',
     background: 'var(--doc-primary)',
-    color: 'white',
+    color: 'var(--doc-on-primary)',
     border: 'none',
     borderRadius: '4px',
     fontSize: '13px',
@@ -660,12 +660,12 @@ export function ParseErrorDisplay({
           />
         </svg>
       </div>
-      <h3 style={titleStyle}>Unable to Parse Document</h3>
+      <h3 style={titleStyle}>{t('errors.unableToParse')}</h3>
       <p style={messageStyle}>{message}</p>
       {details && <div style={detailsStyle}>{details}</div>}
       {onRetry && (
         <button type="button" onClick={onRetry} style={buttonStyle}>
-          Try Again
+          {t('errors.tryAgain')}
         </button>
       )}
     </div>
@@ -698,10 +698,10 @@ export function UnsupportedFeatureWarning({
     gap: '8px',
     padding: '8px 12px',
     background: 'var(--doc-warning-bg)',
-    border: '1px solid #ffeeba',
+    border: '1px solid var(--doc-warning)',
     borderRadius: '4px',
     fontSize: '12px',
-    color: '#856404',
+    color: 'var(--doc-warning-text)',
   };
 
   const iconStyle: CSSProperties = {

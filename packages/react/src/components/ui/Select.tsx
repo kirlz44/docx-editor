@@ -7,8 +7,27 @@
 import * as React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { cn } from '../../lib/utils';
+import { hostDocumentOf } from '@docx-editor.dev/core/editor';
+import { useChromeDark } from '../../editor/color-mode-context';
 
-const Select = SelectPrimitive.Root;
+/**
+ * The open trigger, so the portal lands in the trigger's own document: a select inside an
+ * editor in a pop-out window or an iframe must not open its list in the opener.
+ */
+const SelectTriggerContext = React.createContext<{
+  readonly trigger: HTMLButtonElement | null;
+  readonly setTrigger: (element: HTMLButtonElement | null) => void;
+} | null>(null);
+
+function Select(props: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root>) {
+  const [trigger, setTrigger] = React.useState<HTMLButtonElement | null>(null);
+  const value = React.useMemo(() => ({ trigger, setTrigger }), [trigger]);
+  return (
+    <SelectTriggerContext.Provider value={value}>
+      <SelectPrimitive.Root {...props} />
+    </SelectTriggerContext.Provider>
+  );
+}
 const SelectGroup = SelectPrimitive.Group;
 const SelectValue = SelectPrimitive.Value;
 
@@ -18,12 +37,14 @@ function SelectTrigger({
   onMouseDown,
   ...props
 }: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>) {
+  const setTrigger = React.useContext(SelectTriggerContext)?.setTrigger;
   return (
     <SelectPrimitive.Trigger
+      ref={setTrigger}
       className={cn(
         'flex h-8 items-center justify-between gap-1 rounded px-2 py-1',
-        'text-sm text-slate-700 bg-transparent',
-        'hover:bg-slate-100/80 focus:outline-none focus:bg-slate-100/80',
+        'text-sm text-foreground bg-transparent',
+        'hover:bg-muted/80 focus:outline-none focus:bg-muted/80',
         'disabled:cursor-not-allowed disabled:opacity-50',
         'transition-colors duration-150',
         '[&>span]:truncate',
@@ -37,7 +58,7 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="h-4 w-4 text-slate-400 shrink-0" />
+        <ChevronDownIcon className="h-4 w-4 text-muted-foreground shrink-0" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -48,16 +69,26 @@ function SelectContent({
   children,
   position = 'popper',
   onCloseAutoFocus,
+  onKeyDown,
   ...props
 }: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>) {
+  // Radix renders into a portal outside the editor's `.docx-editor.dark` subtree,
+  // so the wrapper must re-assert the theme for tokens to resolve in dark mode.
+  const trigger = React.useContext(SelectTriggerContext)?.trigger ?? null;
+  const doc =
+    typeof globalThis.document === 'undefined' && !trigger ? null : hostDocumentOf(trigger);
+  // This editor's theme, not any editor's on the page: the enclosing Root's resolved mode, or
+  // a dark scope anywhere around the trigger (a host can still wrap the editor in `.dark`).
+  const chromeDark = useChromeDark();
+  const isDark = chromeDark || !!trigger?.closest('.docx-editor.dark');
   return (
-    <SelectPrimitive.Portal>
-      {/* Wrap in .ep-root so Tailwind scoped utilities apply inside the portal */}
-      <div className="ep-root">
+    <SelectPrimitive.Portal {...(doc?.body ? { container: doc.body } : {})}>
+      {/* Wrap in .docx-editor so Tailwind scoped utilities apply inside the portal */}
+      <div className={cn('docx-editor', isDark && 'dark')}>
         <SelectPrimitive.Content
           className={cn(
             'relative z-50 max-h-72 min-w-[8rem] overflow-hidden',
-            'rounded-lg border border-slate-200 bg-white shadow-lg',
+            'rounded-lg border border-border bg-popover text-popover-foreground shadow-lg',
             'data-[state=open]:animate-in data-[state=closed]:animate-out',
             'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
             'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
@@ -70,6 +101,10 @@ function SelectContent({
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             onCloseAutoFocus?.(e);
+          }}
+          onKeyDown={(e) => {
+            onKeyDown?.(e);
+            if (!e.defaultPrevented) moveOptionFocus(e);
           }}
           {...props}
         >
@@ -89,13 +124,44 @@ function SelectContent({
   );
 }
 
+const OPTION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
+
+/**
+ * Arrow, Home and End for a list in ANOTHER window (a pop-out, an iframe). Radix reads focus
+ * from the script's global `document`, which is the opener there, so its own handling skips
+ * options. Prevented here, Radix's handler stands down; in the script's window it runs as-is.
+ */
+function moveOptionFocus(event: React.KeyboardEvent<HTMLDivElement>): void {
+  const content = event.currentTarget;
+  if (content.ownerDocument === globalThis.document || !OPTION_KEYS.has(event.key)) return;
+  event.preventDefault();
+  const options = Array.from(
+    content.querySelectorAll<HTMLElement>('[role="option"]:not([data-disabled])')
+  );
+  if (options.length === 0) return;
+  // Radix's open focus also reads the opener, so focus can still be on the list itself: start
+  // from the selected option then, as Radix does in its own window.
+  const focused = options.indexOf(content.ownerDocument.activeElement as HTMLElement);
+  const at =
+    focused >= 0 ? focused : options.findIndex((option) => option.dataset.state === 'checked');
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? options.length - 1
+        : event.key === 'ArrowDown'
+          ? Math.min(options.length - 1, at + 1)
+          : Math.max(0, at < 0 ? 0 : at - 1);
+  options[next]!.focus({ preventScroll: false });
+}
+
 function SelectLabel({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>) {
   return (
     <SelectPrimitive.Label
-      className={cn('px-2 py-1.5 text-xs font-medium text-slate-500', className)}
+      className={cn('px-2 py-1.5 text-xs font-medium text-muted-foreground', className)}
       {...props}
     />
   );
@@ -111,8 +177,8 @@ function SelectItem({
     <SelectPrimitive.Item
       className={cn(
         'relative flex w-full cursor-pointer select-none items-center',
-        'rounded px-2 py-1.5 text-sm text-slate-700 outline-none',
-        'hover:bg-slate-100 focus:bg-slate-100',
+        'rounded px-2 py-1.5 text-sm text-foreground outline-none',
+        'hover:bg-muted focus:bg-muted',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className
       )}
@@ -137,10 +203,7 @@ function SelectSeparator({
   ...props
 }: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Separator>) {
   return (
-    <SelectPrimitive.Separator
-      className={cn('-mx-1 my-1 h-px bg-slate-100', className)}
-      {...props}
-    />
+    <SelectPrimitive.Separator className={cn('-mx-1 my-1 h-px bg-muted', className)} {...props} />
   );
 }
 
