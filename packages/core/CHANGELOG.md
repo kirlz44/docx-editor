@@ -1,5 +1,13 @@
 # @docx-editor.dev/core
 
+## 2.43.1
+
+### Patch Changes
+
+- 2b65701: Source comments, test names, and a few error and status messages describe the expected document behavior directly. Runtime behavior does not change.
+- b212513: Source comments in the clipboard, format painter, diagram, and equation modules describe the editor behavior directly. Runtime behavior does not change.
+- Updated dependencies: @docx-editor.dev/i18n@2.43.1
+
 ## 2.43.0
 
 ### Minor Changes
